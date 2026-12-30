@@ -1,30 +1,30 @@
-import { useState } from 'react';
+import { type ChangeEvent, useState } from 'react';
 import {
   Check,
   ChevronRight,
-  Plus,
+  ImagePlus,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import {
-  CNEB_AREAS,
   ENFOQUES_TRANSVERSALES,
+  ENGLISH_COMPETENCIES,
   EVALUATION_INSTRUMENTS,
   GRADE_LEVELS,
-  QUICK_ACTIVITY_SNIPPETS,
-  QUICK_RESOURCES,
-  TRANSVERSAL_COMPETENCIES,
-  findAreaById,
-  findCompetency,
+  INTERCURRICULAR_COMPETENCIES,
+  MOTIVATION_PRESETS,
+  QUICK_EFL_SNIPPETS,
+  findApproachById,
+  findEnglishCompetency,
   getCycleForGrade,
 } from '../data/cnebSecundaria';
 import type {
-  DidacticStep,
+  EnglishCompetencyId,
   GradeLevel,
   LessonPlan,
-  MomentPhase,
 } from '../types/lessonPlan';
 
-type FormSection = 'datos' | 'propositos' | 'secuencia' | 'evaluacion';
+type FormSection = 'datos' | 'propositos' | 'secuencia' | 'anexos' | 'rubrica';
 
 interface LessonFormProps {
   plan: LessonPlan;
@@ -32,10 +32,11 @@ interface LessonFormProps {
 }
 
 const SECTIONS: { id: FormSection; number: string; label: string }[] = [
-  { id: 'datos', number: '01', label: 'Datos generales' },
-  { id: 'propositos', number: '02', label: 'Propósitos CNEB' },
-  { id: 'secuencia', number: '03', label: 'Secuencia didáctica' },
-  { id: 'evaluacion', number: '04', label: 'Evaluación y recursos' },
+  { id: 'datos', number: '01', label: 'Datos' },
+  { id: 'propositos', number: '02', label: 'Propósitos' },
+  { id: 'secuencia', number: '03', label: 'Secuencia' },
+  { id: 'anexos', number: '04', label: 'Anexos' },
+  { id: 'rubrica', number: '05', label: 'Rúbrica' },
 ];
 
 const INPUT_CLASS =
@@ -46,8 +47,13 @@ const LABEL_CLASS = 'block text-xs font-medium text-slate-700 mb-1.5';
 export function LessonForm({ plan, onChange }: LessonFormProps) {
   const [activeSection, setActiveSection] = useState<FormSection>('datos');
 
-  const currentArea = findAreaById(plan.areaId);
-  const currentCompetency = findCompetency(plan.areaId, plan.competencyId);
+  const currentComp = findEnglishCompetency(plan.competencyId);
+  const currentApproach = findApproachById(plan.transversalApproachId);
+
+  const totalMinutes =
+    (Number(plan.inicio.minutes) || 0) +
+    (Number(plan.proceso.minutes) || 0) +
+    (Number(plan.cierre.minutes) || 0);
 
   const updateField = <K extends keyof LessonPlan>(
     field: K,
@@ -60,33 +66,37 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
     }));
   };
 
-  const handleAreaChange = (newAreaId: string) => {
-    const newArea = findAreaById(newAreaId);
-    const firstComp = newArea.competencies[0];
-    onChange((prev) => ({
-      ...prev,
-      areaId: newArea.id,
-      competencyId: firstComp.id,
-      selectedCapacityIds: firstComp.capacities.slice(0, 2).map((c) => c.id),
-      updatedAt: new Date().toISOString(),
-    }));
-  };
-
-  const handleCompetencyChange = (newCompId: string) => {
-    const comp = findCompetency(plan.areaId, newCompId);
-    onChange((prev) => ({
-      ...prev,
-      competencyId: comp.id,
-      selectedCapacityIds: comp.capacities.map((c) => c.id),
-      updatedAt: new Date().toISOString(),
-    }));
-  };
-
   const handleGradeChange = (grade: GradeLevel) => {
+    const newCycle = getCycleForGrade(grade);
+    const comp = findEnglishCompetency(plan.competencyId);
     onChange((prev) => ({
       ...prev,
       grade,
-      cycle: getCycleForGrade(grade),
+      cycle: newCycle,
+      standardText: comp.standards[newCycle],
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleCompetencyChange = (newCompId: EnglishCompetencyId) => {
+    const comp = findEnglishCompetency(newCompId);
+    onChange((prev) => ({
+      ...prev,
+      competencyId: comp.id,
+      standardText: comp.standards[prev.cycle],
+      selectedCapacityIds: comp.capacities.slice(0, 2).map((c) => c.id),
+      rubricDescriptors: { ...comp.defaultRubric },
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleApproachChange = (newApproachId: string) => {
+    const ap = findApproachById(newApproachId);
+    onChange((prev) => ({
+      ...prev,
+      transversalApproachId: ap.id,
+      transversalValues: ap.values[0],
+      transversalObservable: ap.defaultObservable,
       updatedAt: new Date().toISOString(),
     }));
   };
@@ -106,204 +116,107 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
   };
 
   const toggleAllCapacities = () => {
-    const allIds = currentCompetency.capacities.map((c) => c.id);
+    const allIds = currentComp.capacities.map((c) => c.id);
     const allSelected = allIds.every((id) =>
       plan.selectedCapacityIds.includes(id)
     );
     updateField('selectedCapacityIds', allSelected ? [] : allIds);
   };
 
-  const toggleTransversalComp = (compId: string) => {
-    const comp = TRANSVERSAL_COMPETENCIES.find((c) => c.id === compId);
-    if (!comp) return;
+  const appendInicioSnippet = (
+    field: keyof Omit<LessonPlan['inicio'], 'minutes'>,
+    snippet: string
+  ) => {
     onChange((prev) => {
-      const exists = prev.transversalCompetencies.some(
-        (t) => t.competencyId === compId
-      );
-      if (exists) {
-        return {
-          ...prev,
-          transversalCompetencies: prev.transversalCompetencies.filter(
-            (t) => t.competencyId !== compId
-          ),
-        };
-      }
+      const current = prev.inicio[field].trim();
       return {
         ...prev,
-        transversalCompetencies: [
-          ...prev.transversalCompetencies,
-          {
-            competencyId: comp.id,
-            capacityIds: comp.capacities.slice(0, 2).map((c) => c.id),
-            application:
-              comp.id === 'trans-tic'
-                ? 'Utiliza herramientas digitales para investigar, organizar o presentar la evidencia de aprendizaje.'
-                : 'Define metas, organiza estrategias y evalúa sus avances durante la sesión.',
-          },
-        ],
-      };
-    });
-  };
-
-  const toggleTransversalCap = (compId: string, capId: string) => {
-    onChange((prev) => ({
-      ...prev,
-      transversalCompetencies: prev.transversalCompetencies.map((tc) => {
-        if (tc.competencyId !== compId) return tc;
-        const exists = tc.capacityIds.includes(capId);
-        return {
-          ...tc,
-          capacityIds: exists
-            ? tc.capacityIds.filter((id) => id !== capId)
-            : [...tc.capacityIds, capId],
-        };
-      }),
-    }));
-  };
-
-  const addApproach = (approachId: string) => {
-    const found = ENFOQUES_TRANSVERSALES.find((a) => a.id === approachId);
-    if (!found) return;
-    if (plan.transversalApproaches.some((a) => a.approachId === approachId)) {
-      return;
-    }
-    onChange((prev) => ({
-      ...prev,
-      transversalApproaches: [
-        ...prev.transversalApproaches,
-        {
-          approachId: found.id,
-          value: found.values[0],
-          observableAction: found.defaultAttitude,
+        inicio: {
+          ...prev.inicio,
+          [field]: current ? `${current}\n${snippet}` : snippet,
         },
-      ],
-    }));
-  };
-
-  const removeApproach = (approachId: string) => {
-    onChange((prev) => ({
-      ...prev,
-      transversalApproaches: prev.transversalApproaches.filter(
-        (a) => a.approachId !== approachId
-      ),
-    }));
-  };
-
-  const updateApproach = (
-    approachId: string,
-    field: 'value' | 'observableAction',
-    val: string
-  ) => {
-    onChange((prev) => ({
-      ...prev,
-      transversalApproaches: prev.transversalApproaches.map((a) =>
-        a.approachId === approachId ? { ...a, [field]: val } : a
-      ),
-    }));
-  };
-
-  const updateStep = (
-    stepId: string,
-    patch: Partial<Omit<DidacticStep, 'id'>>
-  ) => {
-    onChange((prev) => {
-      const nextSteps = prev.didacticSequence.map((s) =>
-        s.id === stepId ? { ...s, ...patch } : s
-      );
-      const total = nextSteps.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0);
-      return {
-        ...prev,
-        didacticSequence: nextSteps,
-        durationMinutes: total,
         updatedAt: new Date().toISOString(),
       };
     });
   };
 
-  const appendSnippetToStep = (stepId: string, snippet: string) => {
-    const target = plan.didacticSequence.find((s) => s.id === stepId);
-    if (!target) return;
-    const nextText = target.activities.trim()
-      ? `${target.activities.trim()}\n• ${snippet}`
-      : `• ${snippet}`;
-    updateStep(stepId, { activities: nextText });
-  };
-
-  const addDidacticStep = (phase: MomentPhase) => {
-    const newStep: DidacticStep = {
-      id: `step-${Date.now()}`,
-      phase,
-      pedagogicalProcess:
-        phase === 'Inicio'
-          ? 'Activación y motivación'
-          : phase === 'Desarrollo'
-          ? 'Construcción y práctica guiada'
-          : 'Metacognición y cierre',
-      activities: '',
-      minutes: 15,
-    };
-    onChange((prev) => {
-      const next = [...prev.didacticSequence, newStep];
-      return {
-        ...prev,
-        didacticSequence: next,
-        durationMinutes: next.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0),
-      };
-    });
-  };
-
-  const removeDidacticStep = (stepId: string) => {
-    onChange((prev) => {
-      if (prev.didacticSequence.length <= 1) return prev;
-      const next = prev.didacticSequence.filter((s) => s.id !== stepId);
-      return {
-        ...prev,
-        didacticSequence: next,
-        durationMinutes: next.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0),
-      };
-    });
-  };
-
-  const appendResource = (resource: string) => {
-    const current = plan.resourcesAndMaterials.trim();
-    if (current.toLowerCase().includes(resource.toLowerCase())) return;
-    const next = current ? `${current}, ${resource.toLowerCase()}` : resource;
-    updateField('resourcesAndMaterials', next);
-  };
-
-  const addCriterion = () => {
-    onChange((prev) => ({
-      ...prev,
-      evaluationCriteria: [
-        ...prev.evaluationCriteria,
-        {
-          id: `crit-${Date.now()}`,
-          criterion: '',
-          evidence: prev.evidenceOfLearning || '',
-          instrument: prev.evaluationInstrument,
-        },
-      ],
-    }));
-  };
-
-  const updateCriterion = (
-    id: string,
-    field: 'criterion' | 'evidence' | 'instrument',
-    value: string
+  const appendProcesoSnippet = (
+    field: keyof Omit<LessonPlan['proceso'], 'minutes'>,
+    snippet: string
   ) => {
+    onChange((prev) => {
+      const current = prev.proceso[field].trim();
+      return {
+        ...prev,
+        proceso: {
+          ...prev.proceso,
+          [field]: current ? `${current}\n${snippet}` : snippet,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const appendCierreSnippet = (
+    field: keyof Omit<LessonPlan['cierre'], 'minutes'>,
+    snippet: string
+  ) => {
+    onChange((prev) => {
+      const current = prev.cierre[field].trim();
+      return {
+        ...prev,
+        cierre: {
+          ...prev.cierre,
+          [field]: current ? `${current}\n${snippet}` : snippet,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleBookImagesUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    Array.from(files)
+      .slice(0, 4)
+      .forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (!dataUrl) return;
+          onChange((prev) => ({
+            ...prev,
+            bookPageImages: [
+              ...prev.bookPageImages,
+              {
+                id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                name: file.name,
+                dataUrl,
+              },
+            ],
+            updatedAt: new Date().toISOString(),
+          }));
+        };
+        reader.readAsDataURL(file);
+      });
+    e.target.value = '';
+  };
+
+  const removeBookImage = (id: string) => {
     onChange((prev) => ({
       ...prev,
-      evaluationCriteria: prev.evaluationCriteria.map((c) =>
-        c.id === id ? { ...c, [field]: value } : c
-      ),
+      bookPageImages: prev.bookPageImages.filter((img) => img.id !== id),
+      updatedAt: new Date().toISOString(),
     }));
   };
 
-  const removeCriterion = (id: string) => {
-    onChange((prev) => ({
-      ...prev,
-      evaluationCriteria: prev.evaluationCriteria.filter((c) => c.id !== id),
-    }));
+  const updateAnexo = (idx: number, val: string) => {
+    onChange((prev) => {
+      const next = [...prev.anexos];
+      next[idx] = val;
+      return { ...prev, anexos: next, updatedAt: new Date().toISOString() };
+    });
   };
 
   const goNextSection = () => {
@@ -313,18 +226,18 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
     }
   };
 
-  const totalMinutes = plan.didacticSequence.reduce(
-    (acc, s) => acc + (Number(s.minutes) || 0),
-    0
-  );
+  const studentCount = plan.studentsText
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean).length;
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-      {/* Horizontal Section Step Tabs */}
+      {/* Horizontal Section Tabs */}
       <div
         role="tablist"
-        aria-label="Secciones de la planeación"
-        className="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-200 bg-slate-50/70"
+        aria-label="Secciones de la sesión de inglés"
+        className="grid grid-cols-5 border-b border-slate-200 bg-slate-50/70"
       >
         {SECTIONS.map((sec) => {
           const isActive = activeSection === sec.id;
@@ -335,7 +248,7 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
               type="button"
               aria-selected={isActive}
               onClick={() => setActiveSection(sec.id)}
-              className={`px-3.5 py-3 text-left transition-colors border-b-2 cursor-pointer focus-visible:outline-none ${
+              className={`px-2.5 py-3 text-left transition-colors border-b-2 cursor-pointer focus-visible:outline-none ${
                 isActive
                   ? 'border-rose-800 bg-white text-slate-900'
                   : 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-white/60'
@@ -352,87 +265,67 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
         })}
       </div>
 
-      {/* Active Form Section Content */}
       <div className="p-5 sm:p-6 space-y-6">
+        {/* 01. DATOS INFORMATIVOS */}
         {activeSection === 'datos' && (
           <div className="space-y-5">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Datos informativos de la sesión
+                Datos informativos — Área de Inglés (Secundaria)
               </h2>
               <p className="text-sm text-slate-500 mt-0.5">
-                Completa los datos institucionales, grado de secundaria y el título de tu clase.
+                Completa los datos que aparecen en el encabezado, los ítems 1.1 al 1.7, el pie de página y las firmas.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="ie-name" className={LABEL_CLASS}>
-                  Institución Educativa
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+              <div className="sm:col-span-3">
+                <label htmlFor="session-num" className={LABEL_CLASS}>
+                  Sesión N°
                 </label>
                 <input
-                  id="ie-name"
+                  id="session-num"
                   type="text"
-                  value={plan.institutionName}
-                  onChange={(e) => updateField('institutionName', e.target.value)}
-                  placeholder="Ej. I.E. José María Arguedas"
+                  value={plan.sessionNumber}
+                  onChange={(e) => updateField('sessionNumber', e.target.value)}
+                  placeholder="08"
+                  className={`${INPUT_CLASS} font-mono tabular-nums`}
+                />
+              </div>
+
+              <div className="sm:col-span-5">
+                <label htmlFor="session-title" className={LABEL_CLASS}>
+                  Título de la sesión (English topic)
+                </label>
+                <input
+                  id="session-title"
+                  type="text"
+                  value={plan.sessionTitle}
+                  onChange={(e) => updateField('sessionTitle', e.target.value)}
+                  placeholder='Ej. “Help doctor”'
                   className={INPUT_CLASS}
                 />
               </div>
 
-              <div>
-                <label htmlFor="ugel-name" className={LABEL_CLASS}>
-                  UGEL / DRE
+              <div className="sm:col-span-4">
+                <label htmlFor="book-pages" className={LABEL_CLASS}>
+                  Páginas del libro (opcional)
                 </label>
                 <input
-                  id="ugel-name"
+                  id="book-pages"
                   type="text"
-                  value={plan.ugel}
-                  onChange={(e) => updateField('ugel', e.target.value)}
-                  placeholder="Ej. UGEL 03 - Lima"
+                  value={plan.bookPages}
+                  onChange={(e) => updateField('bookPages', e.target.value)}
+                  placeholder="Pag. Del Libro 48 - 49"
                   className={INPUT_CLASS}
                 />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="teacher-name" className={LABEL_CLASS}>
-                  Docente responsable
-                </label>
-                <input
-                  id="teacher-name"
-                  type="text"
-                  value={plan.teacherName}
-                  onChange={(e) => updateField('teacherName', e.target.value)}
-                  placeholder="Ej. Prof. Ana Torres Quispe"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="area-select" className={LABEL_CLASS}>
-                  Área curricular (CNEB Secundaria)
-                </label>
-                <select
-                  id="area-select"
-                  value={plan.areaId}
-                  onChange={(e) => handleAreaChange(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {CNEB_AREAS.map((area) => (
-                    <option key={area.id} value={area.id}>
-                      {area.name}
-                    </option>
-                  ))}
-                </select>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label htmlFor="grade-select" className={LABEL_CLASS}>
-                  Grado ({plan.cycle})
+                  1.1. Grado ({plan.cycle})
                 </label>
                 <select
                   id="grade-select"
@@ -457,123 +350,159 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
                   type="text"
                   value={plan.section}
                   onChange={(e) => updateField('section', e.target.value)}
-                  placeholder="Ej. A, B, Única"
+                  placeholder="A, B, Única"
                   className={INPUT_CLASS}
                 />
               </div>
 
               <div>
-                <label htmlFor="date-input" className={LABEL_CLASS}>
-                  Fecha de ejecución
+                <label htmlFor="teacher-name" className={LABEL_CLASS}>
+                  1.2. Docente (Teacher)
                 </label>
                 <input
-                  id="date-input"
-                  type="date"
-                  value={plan.date}
-                  onChange={(e) => updateField('date', e.target.value)}
-                  className={`${INPUT_CLASS} tabular-nums`}
+                  id="teacher-name"
+                  type="text"
+                  value={plan.teacherName}
+                  onChange={(e) => updateField('teacherName', e.target.value)}
+                  placeholder="Ej. Segura Venturo Williams Aaron"
+                  className={INPUT_CLASS}
                 />
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label htmlFor="date-input" className={LABEL_CLASS}>
+                  1.5. Fecha
+                </label>
+                <input
+                  id="date-input"
+                  type="text"
+                  value={plan.date}
+                  onChange={(e) => updateField('date', e.target.value)}
+                  placeholder="Ej. 14 / 7"
+                  className={`${INPUT_CLASS} tabular-nums`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="school-year" className={LABEL_CLASS}>
+                  1.6. Año lectivo
+                </label>
+                <input
+                  id="school-year"
+                  type="text"
+                  value={plan.schoolYear}
+                  onChange={(e) => updateField('schoolYear', e.target.value)}
+                  placeholder="2026"
+                  className={`${INPUT_CLASS} font-mono tabular-nums`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="unit-num" className={LABEL_CLASS}>
+                  1.7. Unidad
+                </label>
+                <input
+                  id="unit-num"
+                  type="text"
+                  value={plan.unitNumber}
+                  onChange={(e) => updateField('unitNumber', e.target.value)}
+                  placeholder="Ej. IV"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            {/* Firmas */}
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Firmas institucionales (pie de Secuencia Didáctica)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="unit-num" className={LABEL_CLASS}>
-                    N° de Unidad / EdA
+                  <label htmlFor="director-name" className={LABEL_CLASS}>
+                    Directora / Director
                   </label>
                   <input
-                    id="unit-num"
+                    id="director-name"
                     type="text"
-                    value={plan.unitNumber}
-                    onChange={(e) => updateField('unitNumber', e.target.value)}
-                    placeholder="Unidad 01"
+                    value={plan.directorName}
+                    onChange={(e) => updateField('directorName', e.target.value)}
+                    placeholder="Ej. Miss Yessica"
                     className={INPUT_CLASS}
                   />
                 </div>
-                <div className="sm:col-span-3">
-                  <label htmlFor="unit-title" className={LABEL_CLASS}>
-                    Título de la Unidad o Experiencia de Aprendizaje
+                <div>
+                  <label htmlFor="subdirector-name" className={LABEL_CLASS}>
+                    Sub Directora / Sub Director
                   </label>
                   <input
-                    id="unit-title"
+                    id="subdirector-name"
                     type="text"
-                    value={plan.unitTitle}
-                    onChange={(e) => updateField('unitTitle', e.target.value)}
-                    placeholder="Ej. Promovemos hábitos saludables y economía responsable"
+                    value={plan.subDirectorName}
+                    onChange={(e) => updateField('subDirectorName', e.target.value)}
+                    placeholder="Ej. Miss Yessica"
                     className={INPUT_CLASS}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div>
-                  <label htmlFor="session-num" className={LABEL_CLASS}>
-                    N° de Sesión
-                  </label>
-                  <input
-                    id="session-num"
-                    type="text"
-                    value={plan.sessionNumber}
-                    onChange={(e) => updateField('sessionNumber', e.target.value)}
-                    placeholder="Sesión 01"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label htmlFor="session-title" className={LABEL_CLASS}>
-                    Título de la Sesión de Aprendizaje
-                  </label>
-                  <input
-                    id="session-title"
-                    type="text"
-                    value={plan.sessionTitle}
-                    onChange={(e) => updateField('sessionTitle', e.target.value)}
-                    placeholder="Ej. Resolvemos problemas con porcentajes en compras cotidianas"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
+              <p className="text-xs text-slate-500 pt-1">
+                Para editar el nombre del colegio, el ícono o la línea del encabezado del Word, usa el botón{' '}
+                <strong className="font-medium text-slate-700">Encabezado Word</strong> en la barra superior.
+              </p>
             </div>
           </div>
         )}
 
+        {/* 02. PROPÓSITOS Y EVALUACIÓN */}
         {activeSection === 'propositos' && (
           <div className="space-y-6">
             <div>
               <h2 className="text-base font-semibold text-slate-900">
-                Propósitos de aprendizaje — {currentArea.name}
+                II. Propósitos de Inglés ({plan.grade} · {plan.cycle})
               </h2>
               <p className="text-sm text-slate-500 mt-0.5">
-                Selecciona la competencia oficial del Programa Curricular de Educación Secundaria (MINEDU) y marca las capacidades que movilizarás.
+                Al elegir la competencia de inglés, se cargan automáticamente el estándar oficial MINEDU del {plan.cycle}, las capacidades y la rúbrica sugerida.
               </p>
             </div>
 
-            {/* Official Competency selector */}
+            {/* 3 Official English Competencies Segmented Selector */}
             <div>
-              <label htmlFor="comp-select" className={LABEL_CLASS}>
-                Competencia del área ({currentArea.competencies.length} disponibles)
-              </label>
-              <select
-                id="comp-select"
-                value={plan.competencyId}
-                onChange={(e) => handleCompetencyChange(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                {currentArea.competencies.map((comp) => (
-                  <option key={comp.id} value={comp.id}>
-                    {comp.name}
-                  </option>
-                ))}
-              </select>
+              <span className={LABEL_CLASS}>Competencia de Inglés (CNEB)</span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {ENGLISH_COMPETENCIES.map((comp) => {
+                  const selected = comp.id === plan.competencyId;
+                  return (
+                    <button
+                      key={comp.id}
+                      type="button"
+                      onClick={() => handleCompetencyChange(comp.id)}
+                      className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-rose-800 bg-rose-50/70 text-rose-950'
+                          : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                      }`}
+                    >
+                      <span className="block text-xs font-semibold">
+                        {comp.shortLabel}
+                      </span>
+                      <span className="block text-xs text-slate-600 mt-1 line-clamp-2">
+                        {comp.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Official Capacities checkboxes */}
+            {/* Official Capacities */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-slate-700">
-                  Capacidades de la competencia ({plan.selectedCapacityIds.length} de{' '}
-                  {currentCompetency.capacities.length} seleccionadas)
+                  Capacidades ({plan.selectedCapacityIds.length} de{' '}
+                  {currentComp.capacities.length} marcadas)
                 </span>
                 <button
                   type="button"
@@ -581,13 +510,13 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
                   className="text-xs font-medium text-rose-800 hover:text-rose-950 cursor-pointer"
                 >
                   {plan.selectedCapacityIds.length ===
-                  currentCompetency.capacities.length
+                  currentComp.capacities.length
                     ? 'Desmarcar todas'
                     : 'Seleccionar todas'}
                 </button>
               </div>
               <div className="divide-y divide-slate-200 border border-slate-200 rounded-lg overflow-hidden">
-                {currentCompetency.capacities.map((cap) => {
+                {currentComp.capacities.map((cap) => {
                   const checked = plan.selectedCapacityIds.includes(cap.id);
                   return (
                     <label
@@ -620,59 +549,94 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
               </div>
             </div>
 
-            {/* Purpose & Desempeño */}
-            <div className="space-y-4">
+            {/* Estándar oficial CNEB editable */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="standard-text" className="text-xs font-medium text-slate-700">
+                  Estándar de aprendizaje ({plan.cycle} — MINEDU)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateField('standardText', currentComp.standards[plan.cycle])
+                  }
+                  className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-800 cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Restaurar oficial</span>
+                </button>
+              </div>
+              <textarea
+                id="standard-text"
+                rows={4}
+                value={plan.standardText}
+                onChange={(e) => updateField('standardText', e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            {/* Desempeños & Criterios */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="learning-purpose" className={LABEL_CLASS}>
-                  Propósito de la sesión (qué aprenderán hoy)
+                <label htmlFor="desempenos" className={LABEL_CLASS}>
+                  Desempeños precisados
                 </label>
                 <textarea
-                  id="learning-purpose"
-                  rows={2}
-                  value={plan.learningPurpose}
-                  onChange={(e) => updateField('learningPurpose', e.target.value)}
-                  placeholder="Ej. Hoy resolveremos situaciones de compra con descuentos porcentuales..."
+                  id="desempenos"
+                  rows={5}
+                  value={plan.desempenos}
+                  onChange={(e) => updateField('desempenos', e.target.value)}
+                  placeholder="Describe los desempeños específicos de inglés para esta sesión..."
                   className={INPUT_CLASS}
                 />
               </div>
 
               <div>
-                <label htmlFor="desempeno" className={LABEL_CLASS}>
-                  Desempeño precisado ({plan.grade} · {plan.cycle})
+                <label htmlFor="criterios" className={LABEL_CLASS}>
+                  Criterios de evaluación
                 </label>
                 <textarea
-                  id="desempeno"
-                  rows={3}
-                  value={plan.desempenoPrecisado}
-                  onChange={(e) => updateField('desempenoPrecisado', e.target.value)}
-                  placeholder="Describe el desempeño específico del grado contextualizado a la sesión..."
+                  id="criterios"
+                  rows={5}
+                  value={plan.criteriosEvaluacion}
+                  onChange={(e) =>
+                    updateField('criteriosEvaluacion', e.target.value)
+                  }
+                  placeholder="Describe los criterios observables para evaluar la evidencia..."
                   className={INPUT_CLASS}
                 />
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+            {/* Tabla EVALUACIÓN (Página 2 del modelo PDF) */}
+            <div className="pt-4 border-t border-slate-200 space-y-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Evaluación, Competencia Intercurricular y Enfoque Transversal
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
                   <label htmlFor="evidence" className={LABEL_CLASS}>
-                    Evidencia de aprendizaje (producto / actuación)
+                    Evidencia de aprendizaje
                   </label>
-                  <input
+                  <textarea
                     id="evidence"
-                    type="text"
-                    value={plan.evidenceOfLearning}
-                    onChange={(e) => updateField('evidenceOfLearning', e.target.value)}
-                    placeholder="Ej. Ficha resuelta y exposición grupal"
+                    rows={2}
+                    value={plan.evidence}
+                    onChange={(e) => updateField('evidence', e.target.value)}
+                    placeholder="Ej. Participación en un diálogo oral (Role-play) en parejas..."
                     className={INPUT_CLASS}
                   />
                 </div>
 
                 <div>
                   <label htmlFor="instrument" className={LABEL_CLASS}>
-                    Instrumento de evaluación
+                    Instrumento
                   </label>
                   <select
                     id="instrument"
-                    value={plan.evaluationInstrument}
-                    onChange={(e) => updateField('evaluationInstrument', e.target.value)}
+                    value={plan.instrument}
+                    onChange={(e) => updateField('instrument', e.target.value)}
                     className={INPUT_CLASS}
                   >
                     {EVALUATION_INSTRUMENTS.map((inst) => (
@@ -683,509 +647,646 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
                   </select>
                 </div>
               </div>
-            </div>
 
-            {/* Competencias Transversales */}
-            <div className="pt-4 border-t border-slate-200 space-y-3">
-              <h3 className="text-sm font-semibold text-slate-900">
-                Competencias transversales (CNEB)
-              </h3>
-              <div className="space-y-3">
-                {TRANSVERSAL_COMPETENCIES.map((tc) => {
-                  const selected = plan.transversalCompetencies.find(
-                    (item) => item.competencyId === tc.id
-                  );
-                  return (
-                    <div
-                      key={tc.id}
-                      className="border border-slate-200 rounded-lg p-3.5 space-y-2.5"
-                    >
-                      <label className="flex items-start gap-2.5 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(selected)}
-                          onChange={() => toggleTransversalComp(tc.id)}
-                          className="mt-1 h-4 w-4 rounded border-slate-300 accent-rose-800"
-                        />
-                        <span className="text-sm font-medium text-slate-900">
-                          {tc.name}
-                        </span>
-                      </label>
-
-                      {selected && (
-                        <div className="pl-6 space-y-2.5">
-                          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                            {tc.capacities.map((cap) => {
-                              const capChecked = selected.capacityIds.includes(
-                                cap.id
-                              );
-                              return (
-                                <label
-                                  key={cap.id}
-                                  className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={capChecked}
-                                    onChange={() =>
-                                      toggleTransversalCap(tc.id, cap.id)
-                                    }
-                                    className="h-3.5 w-3.5 accent-rose-800"
-                                  />
-                                  <span>{cap.name}</span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                          <input
-                            type="text"
-                            value={selected.application}
-                            onChange={(e) =>
-                              onChange((prev) => ({
-                                ...prev,
-                                transversalCompetencies:
-                                  prev.transversalCompetencies.map((item) =>
-                                    item.competencyId === tc.id
-                                      ? { ...item, application: e.target.value }
-                                      : item
-                                  ),
-                              }))
-                            }
-                            placeholder="Aplicación en esta sesión..."
-                            className={INPUT_CLASS}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Enfoques Transversales */}
-            <div className="pt-4 border-t border-slate-200 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Enfoques transversales
-                </h3>
+              <div>
+                <label htmlFor="intercurricular" className={LABEL_CLASS}>
+                  Competencia intercurricular / transversal
+                </label>
                 <select
-                  aria-label="Agregar enfoque transversal"
-                  defaultValue=""
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      addApproach(e.target.value);
-                      e.target.value = '';
-                    }
-                  }}
-                  className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700"
+                  id="intercurricular"
+                  value={plan.intercurricularCompetency}
+                  onChange={(e) =>
+                    updateField('intercurricularCompetency', e.target.value)
+                  }
+                  className={INPUT_CLASS}
                 >
-                  <option value="" disabled>
-                    + Agregar enfoque...
-                  </option>
-                  {ENFOQUES_TRANSVERSALES.map((ap) => (
-                    <option key={ap.id} value={ap.id}>
-                      {ap.name}
+                  {INTERCURRICULAR_COMPETENCIES.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {plan.transversalApproaches.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  No hay enfoques seleccionados. Usa el selector superior para añadir uno.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {plan.transversalApproaches.map((selectedAp) => {
-                    const apDef = ENFOQUES_TRANSVERSALES.find(
-                      (a) => a.id === selectedAp.approachId
-                    );
-                    if (!apDef) return null;
-                    return (
-                      <div
-                        key={selectedAp.approachId}
-                        className="border border-slate-200 rounded-lg p-3.5 space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-medium text-slate-900">
-                            {apDef.name}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => removeApproach(selectedAp.approachId)}
-                            className="text-slate-400 hover:text-rose-700 p-1 cursor-pointer"
-                            aria-label={`Quitar ${apDef.name}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                          <select
-                            aria-label="Valor del enfoque"
-                            value={selectedAp.value}
-                            onChange={(e) =>
-                              updateApproach(
-                                selectedAp.approachId,
-                                'value',
-                                e.target.value
-                              )
-                            }
-                            className={INPUT_CLASS}
-                          >
-                            {apDef.values.map((v) => (
-                              <option key={v} value={v}>
-                                {v}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="text"
-                            value={selectedAp.observableAction}
-                            onChange={(e) =>
-                              updateApproach(
-                                selectedAp.approachId,
-                                'observableAction',
-                                e.target.value
-                              )
-                            }
-                            placeholder="Actitud o acción observable..."
-                            className={`${INPUT_CLASS} sm:col-span-2`}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="enfoque-select" className={LABEL_CLASS}>
+                    Enfoque transversal
+                  </label>
+                  <select
+                    id="enfoque-select"
+                    value={plan.transversalApproachId}
+                    onChange={(e) => handleApproachChange(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {ENFOQUES_TRANSVERSALES.map((ap) => (
+                      <option key={ap.id} value={ap.id}>
+                        {ap.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              )}
+
+                <div>
+                  <label htmlFor="enfoque-values" className={LABEL_CLASS}>
+                    Valores
+                  </label>
+                  <input
+                    id="enfoque-values"
+                    type="text"
+                    value={plan.transversalValues}
+                    onChange={(e) =>
+                      updateField('transversalValues', e.target.value)
+                    }
+                    placeholder={currentApproach.values.join(', ')}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="enfoque-obs" className={LABEL_CLASS}>
+                  Desempeño observable
+                </label>
+                <textarea
+                  id="enfoque-obs"
+                  rows={2}
+                  value={plan.transversalObservable}
+                  onChange={(e) =>
+                    updateField('transversalObservable', e.target.value)
+                  }
+                  className={INPUT_CLASS}
+                />
+              </div>
             </div>
           </div>
         )}
 
+        {/* 03. SECUENCIA DIDÁCTICA */}
         {activeSection === 'secuencia' && (
-          <div className="space-y-5">
+          <div className="space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-slate-900">
-                  Secuencia didáctica
+                  III. Secuencia didáctica (Inicio · Proceso · Cierre)
                 </h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Organiza los momentos de Inicio, Desarrollo y Cierre. El tiempo total se suma automáticamente.
+                  Usa la estructura exacta del modelo institucional con bloques de presentación, práctica y producción en inglés.
                 </p>
               </div>
               <div className="text-right tabular-nums">
-                <span className="block text-xs text-slate-500">Duración total</span>
+                <span className="block text-xs text-slate-500">TIME total</span>
                 <span className="text-base font-semibold font-mono text-rose-800">
                   {totalMinutes} min
                 </span>
               </div>
             </div>
 
-            <div className="space-y-4">
-              {plan.didacticSequence.map((step, index) => (
-                <div
-                  key={step.id}
-                  className="border border-slate-200 rounded-lg p-4 space-y-3 bg-white"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-xs text-slate-400 tabular-nums">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <select
-                        aria-label="Momento pedagógico"
-                        value={step.phase}
-                        onChange={(e) =>
-                          updateStep(step.id, {
-                            phase: e.target.value as MomentPhase,
-                          })
-                        }
-                        className="rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-rose-900"
-                      >
-                        <option value="Inicio">Inicio</option>
-                        <option value="Desarrollo">Desarrollo</option>
-                        <option value="Cierre">Cierre</option>
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                        <span>Minutos</span>
-                        <input
-                          type="number"
-                          min={5}
-                          max={180}
-                          step={5}
-                          value={step.minutes}
-                          onChange={(e) =>
-                            updateStep(step.id, {
-                              minutes: Math.max(0, Number(e.target.value)),
-                            })
-                          }
-                          className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs font-mono text-right tabular-nums text-slate-900"
-                        />
-                      </label>
-
-                      {plan.didacticSequence.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeDidacticStep(step.id)}
-                          className="p-1 text-slate-400 hover:text-rose-700 cursor-pointer"
-                          aria-label="Eliminar bloque"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className={LABEL_CLASS}>Proceso pedagógico</label>
-                    <input
-                      type="text"
-                      value={step.pedagogicalProcess}
-                      onChange={(e) =>
-                        updateStep(step.id, { pedagogicalProcess: e.target.value })
-                      }
-                      placeholder="Ej. Motivación, saberes previos y conflicto cognitivo"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={LABEL_CLASS}>
-                      Estrategias y actividades de enseñanza-aprendizaje
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={step.activities}
-                      onChange={(e) =>
-                        updateStep(step.id, { activities: e.target.value })
-                      }
-                      placeholder="Describe paso a paso lo que realiza el docente y los estudiantes..."
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-
-                  {/* Quick-insert pedagogical strategies */}
-                  <div className="pt-1">
-                    <span className="block text-[11px] font-medium text-slate-500 mb-1.5">
-                      Inserción rápida para {step.phase}:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {QUICK_ACTIVITY_SNIPPETS[step.phase].map((snippet, sIdx) => (
-                        <button
-                          key={sIdx}
-                          type="button"
-                          onClick={() => appendSnippetToStep(step.id, snippet)}
-                          className="text-left text-xs px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-900 text-slate-600 transition-colors cursor-pointer"
-                        >
-                          + {snippet.slice(0, 52)}...
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs text-slate-500">Añadir bloque:</span>
-              {(['Inicio', 'Desarrollo', 'Cierre'] as MomentPhase[]).map(
-                (phase) => (
-                  <button
-                    key={phase}
-                    type="button"
-                    onClick={() => addDidacticStep(phase)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>{phase}</span>
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeSection === 'evaluacion' && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Preparación, criterios de evaluación y formato Word
-              </h2>
-              <p className="text-sm text-slate-500 mt-0.5">
-                Define materiales, criterios de logro y opciones finales del documento exportado.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="before-session" className={LABEL_CLASS}>
-                  ¿Qué necesitamos hacer antes de la sesión?
+            {/* INICIO */}
+            <div className="border border-slate-200 rounded-xl p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">INICIO</h3>
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                  <span>Minutos</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={60}
+                    step={5}
+                    value={plan.inicio.minutes}
+                    onChange={(e) =>
+                      updateField('inicio', {
+                        ...plan.inicio,
+                        minutes: Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs font-mono text-right tabular-nums"
+                  />
                 </label>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>Actividad previa (Warm-up & Greeting)</label>
                 <textarea
-                  id="before-session"
-                  rows={2}
-                  value={plan.beforeSession}
-                  onChange={(e) => updateField('beforeSession', e.target.value)}
+                  rows={3}
+                  value={plan.inicio.actividadPrevia}
+                  onChange={(e) =>
+                    updateField('inicio', {
+                      ...plan.inicio,
+                      actividadPrevia: e.target.value,
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {QUICK_EFL_SNIPPETS.actividadPrevia.map((s, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => appendInicioSnippet('actividadPrevia', s)}
+                      className="text-xs px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-slate-600 cursor-pointer"
+                    >
+                      + {s.slice(2, 46)}...
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label htmlFor="motivacion-select" className="text-xs font-medium text-slate-700">
+                    Motivación
+                  </label>
+                  <span className="text-[11px] text-slate-400">
+                    Elige una opción lista o edítala abajo
+                  </span>
+                </div>
+                <select
+                  id="motivacion-select"
+                  aria-label="Seleccionar motivación rápida"
+                  value={
+                    MOTIVATION_PRESETS.find(
+                      (m) => m.text.trim() === plan.inicio.motivacion.trim()
+                    )?.id ?? ''
+                  }
+                  onChange={(e) => {
+                    const selected = MOTIVATION_PRESETS.find(
+                      (m) => m.id === e.target.value
+                    );
+                    if (selected) {
+                      updateField('inicio', {
+                        ...plan.inicio,
+                        motivacion: selected.text,
+                      });
+                    }
+                  }}
+                  className={`${INPUT_CLASS} mb-2 bg-slate-50 font-medium text-slate-800`}
+                >
+                  <option value="" disabled>
+                    Elegir motivación rápida (10 opciones listas)...
+                  </option>
+                  {MOTIVATION_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  rows={3}
+                  value={plan.inicio.motivacion}
+                  onChange={(e) =>
+                    updateField('inicio', {
+                      ...plan.inicio,
+                      motivacion: e.target.value,
+                    })
+                  }
                   className={INPUT_CLASS}
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>Conocimiento previo</label>
+                  <textarea
+                    rows={3}
+                    value={plan.inicio.conocimientoPrevio}
+                    onChange={(e) =>
+                      updateField('inicio', {
+                        ...plan.inicio,
+                        conocimientoPrevio: e.target.value,
+                      })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Conflicto cognitivo</label>
+                  <textarea
+                    rows={3}
+                    value={plan.inicio.conflictoCognitivo}
+                    onChange={(e) =>
+                      updateField('inicio', {
+                        ...plan.inicio,
+                        conflictoCognitivo: e.target.value,
+                      })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
               <div>
-                <label htmlFor="resources" className={LABEL_CLASS}>
-                  Recursos y materiales educativos
-                </label>
+                <label className={LABEL_CLASS}>Propósito de la sesión</label>
                 <textarea
-                  id="resources"
-                  rows={2}
-                  value={plan.resourcesAndMaterials}
+                  rows={3}
+                  value={plan.inicio.proposito}
                   onChange={(e) =>
-                    updateField('resourcesAndMaterials', e.target.value)
+                    updateField('inicio', {
+                      ...plan.inicio,
+                      proposito: e.target.value,
+                    })
                   }
                   className={INPUT_CLASS}
                 />
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {QUICK_RESOURCES.map((res) => (
+              </div>
+            </div>
+
+            {/* PROCESO */}
+            <div className="border border-slate-200 rounded-xl p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">PROCESO</h3>
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                  <span>Minutos</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={120}
+                    step={5}
+                    value={plan.proceso.minutes}
+                    onChange={(e) =>
+                      updateField('proceso', {
+                        ...plan.proceso,
+                        minutes: Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs font-mono text-right tabular-nums"
+                  />
+                </label>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>
+                  Adquisición de conocimientos (Presentation)
+                </label>
+                <textarea
+                  rows={4}
+                  value={plan.proceso.adquisicionConocimientos}
+                  onChange={(e) =>
+                    updateField('proceso', {
+                      ...plan.proceso,
+                      adquisicionConocimientos: e.target.value,
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {QUICK_EFL_SNIPPETS.adquisicionConocimientos.map((s, idx) => (
                     <button
-                      key={res}
+                      key={idx}
                       type="button"
-                      onClick={() => appendResource(res)}
-                      className="text-xs px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer"
+                      onClick={() =>
+                        appendProcesoSnippet('adquisicionConocimientos', s)
+                      }
+                      className="text-xs px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-slate-600 cursor-pointer"
                     >
-                      + {res}
+                      + {s.slice(2, 50)}...
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>
+                  Aplicación del aprendizaje (Practice)
+                </label>
+                <textarea
+                  rows={4}
+                  value={plan.proceso.aplicacionAprendizaje}
+                  onChange={(e) =>
+                    updateField('proceso', {
+                      ...plan.proceso,
+                      aplicacionAprendizaje: e.target.value,
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {QUICK_EFL_SNIPPETS.aplicacionAprendizaje.map((s, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() =>
+                        appendProcesoSnippet('aplicacionAprendizaje', s)
+                      }
+                      className="text-xs px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-slate-600 cursor-pointer"
+                    >
+                      + {s.slice(2, 50)}...
                     </button>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Criterios de Evaluación */}
-            <div className="pt-4 border-t border-slate-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Criterios de evaluación
-                </h3>
-                <button
-                  type="button"
-                  onClick={addCriterion}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-rose-800 hover:text-rose-950 cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Agregar criterio</span>
-                </button>
+            {/* CIERRE */}
+            <div className="border border-slate-200 rounded-xl p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">CIERRE</h3>
+                <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                  <span>Minutos</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={90}
+                    step={5}
+                    value={plan.cierre.minutes}
+                    onChange={(e) =>
+                      updateField('cierre', {
+                        ...plan.cierre,
+                        minutes: Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    className="w-16 rounded-md border border-slate-300 px-2 py-1 text-xs font-mono text-right tabular-nums"
+                  />
+                </label>
               </div>
 
-              <div className="space-y-2.5">
-                {plan.evaluationCriteria.map((crit, idx) => (
-                  <div
-                    key={crit.id}
-                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start border border-slate-200 rounded-lg p-3"
-                  >
-                    <div className="sm:col-span-7">
-                      <label className="block text-[11px] text-slate-500 mb-1">
-                        Criterio {idx + 1}
-                      </label>
-                      <input
-                        type="text"
-                        value={crit.criterion}
-                        onChange={(e) =>
-                          updateCriterion(crit.id, 'criterion', e.target.value)
-                        }
-                        placeholder="Describe qué se observará en el estudiante..."
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                    <div className="sm:col-span-4">
-                      <label className="block text-[11px] text-slate-500 mb-1">
-                        Evidencia asociada
-                      </label>
-                      <input
-                        type="text"
-                        value={crit.evidence}
-                        onChange={(e) =>
-                          updateCriterion(crit.id, 'evidence', e.target.value)
-                        }
-                        placeholder="Ej. Ficha resuelta"
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                    <div className="sm:col-span-1 flex sm:justify-end sm:pt-6">
-                      <button
-                        type="button"
-                        onClick={() => removeCriterion(crit.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-700 cursor-pointer"
-                        aria-label="Eliminar criterio"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div>
+                <label className={LABEL_CLASS}>
+                  Evaluación (Production / Role-Play / Task)
+                </label>
+                <textarea
+                  rows={4}
+                  value={plan.cierre.evaluacionProduccion}
+                  onChange={(e) =>
+                    updateField('cierre', {
+                      ...plan.cierre,
+                      evaluacionProduccion: e.target.value,
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {QUICK_EFL_SNIPPETS.evaluacionProduccion.map((s, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() =>
+                        appendCierreSnippet('evaluacionProduccion', s)
+                      }
+                      className="text-xs px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-slate-600 cursor-pointer"
+                    >
+                      + {s.slice(2, 48)}...
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {/* Reflexión docente */}
-            <div className="pt-4 border-t border-slate-200">
-              <label htmlFor="reflection" className={LABEL_CLASS}>
-                Reflexiones sobre el aprendizaje (para completar post-clase)
-              </label>
-              <textarea
-                id="reflection"
-                rows={2}
-                value={plan.teacherReflection}
-                onChange={(e) => updateField('teacherReflection', e.target.value)}
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            {/* Word Document Options */}
-            <div className="pt-4 border-t border-slate-200 space-y-2.5">
-              <h3 className="text-sm font-semibold text-slate-900">
-                Opciones del archivo Word (.docx)
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={plan.includeCnebScale}
-                    onChange={(e) =>
-                      updateField('includeCnebScale', e.target.checked)
-                    }
-                    className="h-4 w-4 accent-rose-800"
-                  />
-                  <span>Escala CNEB (AD, A, B, C)</span>
-                </label>
-
-                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={plan.includeSignatureBlock}
-                    onChange={(e) =>
-                      updateField('includeSignatureBlock', e.target.checked)
-                    }
-                    className="h-4 w-4 accent-rose-800"
-                  />
-                  <span>Bloque de firmas</span>
-                </label>
-
-                <label className="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={plan.includeHorseEmblem}
-                    onChange={(e) =>
-                      updateField('includeHorseEmblem', e.target.checked)
-                    }
-                    className="h-4 w-4 accent-rose-800"
-                  />
-                  <span>Emblema en cabecera</span>
-                </label>
+              <div>
+                <label className={LABEL_CLASS}>Metacognición</label>
+                <textarea
+                  rows={3}
+                  value={plan.cierre.metacognicion}
+                  onChange={(e) =>
+                    updateField('cierre', {
+                      ...plan.cierre,
+                      metacognicion: e.target.value,
+                    })
+                  }
+                  className={INPUT_CLASS}
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {QUICK_EFL_SNIPPETS.metacognicion.map((s, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => appendCierreSnippet('metacognicion', s)}
+                      className="text-xs px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-rose-50 hover:border-rose-200 text-slate-600 cursor-pointer"
+                    >
+                      + {s.slice(2, 46)}...
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* Bottom Form Stepper Footer */}
+        {/* 04. BIBLIOGRAFÍA Y ANEXOS */}
+        {activeSection === 'anexos' && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Bibliografía y Anexos del documento
+              </h2>
+              <p className="text-sm text-slate-500 mt-0.5">
+                Configura la página de bibliografía y anexa opcionalmente imágenes de las páginas de tu libro de inglés (Anexo 1).
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="bibliography" className={LABEL_CLASS}>
+                Bibliografía
+              </label>
+              <textarea
+                id="bibliography"
+                rows={3}
+                value={plan.bibliography}
+                onChange={(e) => updateField('bibliography', e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="space-y-3">
+              <span className="block text-xs font-medium text-slate-700">
+                Lista de anexos (Anexo 1 al 4)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx}>
+                    <label className="block text-[11px] text-slate-500 mb-1">
+                      Anexo {idx + 1}
+                    </label>
+                    <input
+                      type="text"
+                      value={plan.anexos[idx] ?? ''}
+                      onChange={(e) => updateAnexo(idx, e.target.value)}
+                      placeholder="-"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Book page images upload for Anexo 1 */}
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Anexo 1: Imágenes de páginas del libro (opcional)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Sube capturas o fotos de las páginas del libro para incluirlas automáticamente en el Word descargado.
+                  </p>
+                </div>
+
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 cursor-pointer">
+                  <ImagePlus className="h-4 w-4 text-rose-700" />
+                  <span>Subir imágenes</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleBookImagesUpload}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+
+              {plan.bookPageImages.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {plan.bookPageImages.map((img) => (
+                    <div
+                      key={img.id}
+                      className="relative border border-slate-200 rounded-lg overflow-hidden bg-slate-50"
+                    >
+                      <img
+                        src={img.dataUrl}
+                        alt={img.name}
+                        className="w-full h-32 object-cover"
+                      />
+                      <div className="p-2 flex items-center justify-between gap-2 bg-white border-t border-slate-200">
+                        <span className="text-[11px] text-slate-600 truncate">
+                          {img.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeBookImage(img.id)}
+                          aria-label="Quitar imagen"
+                          className="text-slate-400 hover:text-rose-700 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 05. RÚBRICA DE EVALUACIÓN */}
+        {activeSection === 'rubrica' && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Anexo 2: Rúbrica de evaluación (AD, A, B, C)
+                </h2>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  Personaliza los niveles de logro y pega la lista de tus estudiantes para imprimir la rúbrica lista para calificar.
+                </p>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={plan.includeRubric}
+                  onChange={(e) =>
+                    updateField('includeRubric', e.target.checked)
+                  }
+                  className="h-4 w-4 accent-rose-800"
+                />
+                <span>Incluir Rúbrica en el Word</span>
+              </label>
+            </div>
+
+            {plan.includeRubric && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-700">
+                    Descriptores por nivel — {currentComp.shortLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateField('rubricDescriptors', {
+                        ...currentComp.defaultRubric,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-800 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Restaurar sugeridos</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {(
+                    [
+                      { key: 'ad', label: 'AD · Logro destacado' },
+                      { key: 'a', label: 'A · Logro esperado' },
+                      { key: 'b', label: 'B · En proceso' },
+                      { key: 'c', label: 'C · En inicio' },
+                    ] as const
+                  ).map((item) => (
+                    <div key={item.key}>
+                      <label className={LABEL_CLASS}>{item.label}</label>
+                      <textarea
+                        rows={3}
+                        value={plan.rubricDescriptors[item.key]}
+                        onChange={(e) =>
+                          updateField('rubricDescriptors', {
+                            ...plan.rubricDescriptors,
+                            [item.key]: e.target.value,
+                          })
+                        }
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label htmlFor="attitude-crit" className={LABEL_CLASS}>
+                    Columna de participación / convivencia
+                  </label>
+                  <input
+                    id="attitude-crit"
+                    type="text"
+                    value={plan.rubricDescriptors.attitudeCriterion}
+                    onChange={(e) =>
+                      updateField('rubricDescriptors', {
+                        ...plan.rubricDescriptors,
+                        attitudeCriterion: e.target.value,
+                      })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-slate-200">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="students-list"
+                      className="text-xs font-medium text-slate-700"
+                    >
+                      Lista de estudiantes (un nombre por línea)
+                    </label>
+                    <span className="text-xs text-slate-500 tabular-nums">
+                      {studentCount > 0
+                        ? `${studentCount} estudiantes`
+                        : '15 filas numeradas en blanco'}
+                    </span>
+                  </div>
+                  <textarea
+                    id="students-list"
+                    rows={6}
+                    value={plan.studentsText}
+                    onChange={(e) => updateField('studentsText', e.target.value)}
+                    placeholder={
+                      'APELLIDOS, Nombres (puedes copiar y pegar directo desde Excel)\nCASTILLO POLO, Luis Kevin\nCERNAQUE SANTAMARIA, Adriel Dennis'
+                    }
+                    className={`${INPUT_CLASS} font-mono text-xs`}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Bottom Stepper */}
         <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
           <span className="text-xs text-slate-500">
             Paso{' '}
@@ -1195,7 +1296,7 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
             </strong>
           </span>
 
-          {activeSection !== 'evaluacion' ? (
+          {activeSection !== 'rubrica' ? (
             <button
               type="button"
               onClick={goNextSection}
@@ -1206,7 +1307,7 @@ export function LessonForm({ plan, onChange }: LessonFormProps) {
             </button>
           ) : (
             <span className="text-xs font-medium text-emerald-700">
-              Planeación lista para descargar en Word
+              Sesión lista para descargar en Word (.docx)
             </span>
           )}
         </div>

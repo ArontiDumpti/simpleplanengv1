@@ -1,207 +1,232 @@
 import type {
-  DidacticStep,
+  EnglishCompetencyId,
   FormatDefinition,
   FormatTemplateId,
+  GradeLevel,
   LessonPlan,
   PresetExample,
 } from '../types/lessonPlan';
-import { findAreaById, getCycleForGrade } from './cnebSecundaria';
+import {
+  ENFOQUES_TRANSVERSALES,
+  findEnglishCompetency,
+  getCycleForGrade,
+} from './cnebSecundaria';
 
 export const FORMAT_TEMPLATES: FormatDefinition[] = [
   {
-    id: 'estandar-minedu',
-    name: 'Sesión de Aprendizaje Estándar (MINEDU)',
-    shortLabel: 'Estándar 90 min',
+    id: 'ppp-speaking',
+    name: 'Sesión Oral / Role-Play (Metodología PPP)',
+    shortLabel: 'Speaking PPP · 90 min',
+    defaultCompetencyId: 'ing-oral',
     durationMinutes: 90,
-    idealFor: 'Todas las áreas curriculares (2 horas pedagógicas)',
+    idealFor: 'Diálogos, role-plays y producción oral comunicativa',
     description:
-      'Estructura oficial CNEB completa con Propósitos de Aprendizaje, Enfoques Transversales, Secuencia Didáctica (Inicio, Desarrollo y Cierre) y Reflexión Docente.',
-    sectionsSummary: [
-      'Datos informativos y propósito',
-      'Competencia, capacidades y desempeños',
-      'Secuencia pedagógica (90 min)',
-      'Evaluación formativa y firmas',
+      'Formato exacto del modelo institucional: Inicio (15 min), Proceso con Presentation & Practice (45 min) y Cierre con Production Role-Play + Metacognición (30 min), incluyendo Rúbrica.',
+    highlights: [
+      'Inicio: Actividad previa, motivación, saberes, conflicto y propósito',
+      'Proceso: Presentation (15 min) + Practice (30 min)',
+      'Cierre: Production Role-Play (25 min) + Metacognición (5 min)',
+      'Incluye Bibliografía, Anexos y Rúbrica AD/A/B/C',
     ],
-    includeCnebScale: true,
-    defaultSequence: [
-      {
-        phase: 'Inicio',
-        pedagogicalProcess: 'Motivación, saberes previos y conflicto cognitivo',
-        activities:
-          'El docente da la bienvenida y recuerda los acuerdos de convivencia. Presenta una situación significativa cercana a la realidad estudiantil, recoge saberes previos mediante preguntas abiertas y plantea la pregunta retadora. Comunica el propósito de la sesión y los criterios de evaluación.',
-        minutes: 15,
-      },
-      {
-        phase: 'Desarrollo',
-        pedagogicalProcess: 'Gestión y acompañamiento del desarrollo de la competencia',
-        activities:
-          'Los estudiantes se organizan en equipos cooperativos para analizar la información y resolver las actividades propuestas en la ficha de trabajo. El docente monitorea el avance, brinda retroalimentación reflexiva por descubrimiento y guía la socialización de los hallazgos en plenaria para formalizar las conclusiones clave.',
-        minutes: 60,
-      },
-      {
-        phase: 'Cierre',
-        pedagogicalProcess: 'Evaluación y metacognición',
-        activities:
-          'Se consolida el aprendizaje verificando el logro del propósito. Los estudiantes responden preguntas de metacognición (¿Qué aprendí hoy?, ¿qué dificultades tuve y cómo las superé?, ¿cómo aplicaré lo aprendido?) y entregan su evidencia de aprendizaje.',
-        minutes: 15,
-      },
+    defaultInicio: {
+      minutes: 15,
+      actividadPrevia:
+        '- El docente saluda, da la bienvenida y pregunta "How are you today?".\n- Se realiza una dinámica corta de calentamiento (warm-up) en inglés.\n- Se recuerdan las normas de convivencia del aula.\n- El docente toma asistencia indicando que respondan "Here!" o "Present!".',
+      motivacion:
+        '- El docente presenta un video breve o situación real con imágenes sobre la temática del día para activar el interés comunicativo.',
+      conocimientoPrevio:
+        '- Mediante preguntas abiertas y lluvia de ideas en pizarra, los estudiantes mencionan palabras o frases en inglés que ya conocen relacionadas al tema.',
+      conflictoCognitivo:
+        '- How do we express this situation naturally in English?\n- What expressions do we need to ask and answer politely?',
+      proposito:
+        '- Los estudiantes emplean vocabulario clave y estructuras gramaticales pertinentes para interactuar en un diálogo breve (role-play) en inglés.',
+    },
+    defaultProceso: {
+      minutes: 45,
+      adquisicionConocimientos:
+        '- El docente presenta el tema, el propósito y los criterios de evaluación.\n- Presenta el vocabulario clave con flashcards/diapositivas y modela la pronunciación y entonación (drilling).\n- Gramática en contexto: El docente ejemplifica la estructura en situaciones reales y explica su uso comunicativo.',
+      aplicacionAprendizaje:
+        '- Actividad A (Práctica guiada - 10 min): Juego en pizarra por equipos relacionando expresiones y respuestas correctas.\n- Actividad B (Hoja de trabajo / Libro - 15 min): Los estudiantes completan los ejercicios del libro y verifican respuestas en parejas.\n- El docente explica los criterios de la rúbrica para la actividad de producción (5 min).',
+    },
+    defaultCierre: {
+      minutes: 30,
+      evaluacionProduccion:
+        '- Planificación (5 min): Las parejas organizan su diálogo asignando roles (Estudiante A y Estudiante B).\n- Dinámica de Parejas (15 min): Los estudiantes practican e intercambian roles usando las expresiones trabajadas.\n- Monitoreo constante: El docente circula por el aula brindando retroalimentación de pronunciación y vocabulario.\n- Plenaria (5 min): Parejas voluntarias presentan su dramatización frente a la clase.',
+      metacognicion:
+        '- What new words or expressions did we learn in English today?\n- What was the easiest and the hardest part of the role-play?\n- How can you use these expressions in real life?',
+    },
+  },
+  {
+    id: 'reading-comprehension',
+    name: 'Sesión de Reading Comprehension (Pre / While / Post)',
+    shortLabel: 'Reading · 90 min',
+    defaultCompetencyId: 'ing-lee',
+    durationMinutes: 90,
+    idealFor: 'Lectura de artículos, correos, infografías y textos en inglés',
+    description:
+      'Alineado a la competencia "Lee diversos tipos de textos escritos en inglés" con estrategias de skimming, scanning, inferencia lexical y reflexión crítica.',
+    highlights: [
+      'Pre-Reading: Predicción visual y vocabulario clave',
+      'While-Reading: Skimming (idea global) y Scanning (detalles)',
+      'Post-Reading: Inferencia, opinión personal y transferencia',
+      'Rúbrica adaptada a comprensión lectora en inglés',
     ],
+    defaultInicio: {
+      minutes: 15,
+      actividadPrevia:
+        '- El docente saluda en inglés, toma asistencia ("Present!") y recuerda los acuerdos de convivencia del aula.',
+      motivacion:
+        '- El docente muestra el título y las imágenes del texto en el proyector/libro y pide a los estudiantes predecir de qué tratará la lectura.',
+      conocimientoPrevio:
+        '- Los estudiantes comparten en inglés palabras clave que asocian con las imágenes y el tema central.',
+      conflictoCognitivo:
+        '- Do we need to translate every single word to understand an English text?\n- Which reading strategies help us find specific information quickly?',
+      proposito:
+        '- Los estudiantes leen y comprenden un texto en inglés identificando información explícita e implícita mediante estrategias de skimming y scanning.',
+    },
+    defaultProceso: {
+      minutes: 45,
+      adquisicionConocimientos:
+        '- Pre-Reading (15 min): El docente pre-enseña 6 a 8 palabras clave del texto mediante definiciones en inglés e imágenes (vocabulary matching). Se aclara el propósito lector y los criterios de evaluación.',
+      aplicacionAprendizaje:
+        '- While-Reading / Skimming (10 min): Primera lectura rápida para identificar la idea principal y validar sus predicciones iniciales.\n- While-Reading / Scanning (20 min): Segunda lectura detallada para completar actividades de Verdadero/Falso, preguntas de comprensión y cuadro de información específica del libro.',
+    },
+    defaultCierre: {
+      minutes: 30,
+      evaluacionProduccion:
+        '- Post-Reading (20 min): En parejas contrastan sus respuestas, infieren el significado de expresiones por contexto y redactan una opinión breve en inglés sobre el contenido del texto.\n- Socialización (5 min): Revisión grupal con retroalimentación del docente.',
+      metacognicion:
+        '- Which strategy helped you understand the text better: skimming or scanning?\n- What new vocabulary did you infer from the context?',
+    },
+  },
+  {
+    id: 'writing-workshop',
+    name: 'Taller de Writing (Planning, Drafting & Editing)',
+    shortLabel: 'Writing · 90 min',
+    defaultCompetencyId: 'ing-escribe',
+    durationMinutes: 90,
+    idealFor: 'Párrafos, correos, posts, reseñas y ensayos breves en inglés',
+    description:
+      'Diseñado para la competencia "Escribe diversos tipos de textos en inglés", guiando el análisis de texto modelo, planificación, redacción y coevaluación.',
+    highlights: [
+      'Análisis de texto modelo y conectores (linkers)',
+      'Planificación estructurada de párrafos',
+      'Redacción de borrador y revisión entre pares (Peer Review)',
+      'Rúbrica específica de escritura en inglés',
+    ],
+    defaultInicio: {
+      minutes: 15,
+      actividadPrevia:
+        '- Saludo en inglés, control de asistencia y recordatorio de los acuerdos de trabajo individual y cooperativo.',
+      motivacion:
+        '- El docente muestra dos textos cortos en inglés (uno desordenado y otro bien estructurado con conectores) y pregunta cuál se entiende mejor.',
+      conocimientoPrevio:
+        '- Lluvia de ideas sobre conectores básicos en inglés (and, but, because, however, first, finally) y partes de un texto.',
+      conflictoCognitivo:
+        '- How can we organize our ideas clearly in English so our reader understands our message?',
+      proposito:
+        '- Los estudiantes planifican, redactan y revisan un texto escrito en inglés utilizando vocabulario pertinente, conectores adecuados y correcta puntuación.',
+    },
+    defaultProceso: {
+      minutes: 45,
+      adquisicionConocimientos:
+        '- Model Text Analysis (15 min): Lectura guiada de un modelo en el libro identificando estructura (Introduction, Body, Conclusion), conectores clave y tiempo verbal predominante.',
+      aplicacionAprendizaje:
+        '- Planning / Brainstorming (10 min): Los estudiantes completan un organizador gráfico con sus ideas principales en inglés.\n- Drafting (20 min): Redactan su primer borrador siguiendo la estructura modelo con acompañamiento individual del docente.',
+    },
+    defaultCierre: {
+      minutes: 30,
+      evaluacionProduccion:
+        '- Peer Editing (10 min): Intercambian borradores en parejas aplicando un checklist (ortografía, conectores, gramática).\n- Final Version (15 min): Escriben la versión final mejorada de su texto para su evaluación con rúbrica.',
+      metacognicion:
+        '- What connectors did you use to link your ideas?\n- What mistakes did you correct during the editing stage?',
+    },
+  },
+  {
+    id: 'grammar-context',
+    name: 'Grammar & Vocabulary in Context (Inductivo)',
+    shortLabel: 'Grammar · 90 min',
+    defaultCompetencyId: 'ing-oral',
+    durationMinutes: 90,
+    idealFor: 'Tiempos verbales, modales, condicionales y vocabulario temático',
+    description:
+      'Enfoque comunicativo inductivo donde los estudiantes descubren la regla gramatical en contexto antes de aplicarla en ejercicios y conversación.',
+    highlights: [
+      'Descubrimiento guiado de la regla en contexto real',
+      'Ejercicios controlados y semicontrolados del libro',
+      'Transferencia oral o escrita personalizada',
+      'Rúbrica comunicativa lista para imprimir',
+    ],
+    defaultInicio: {
+      minutes: 15,
+      actividadPrevia:
+        '- Saludo cordial en inglés, warm-up verbal rápido y registro de asistencia.',
+      motivacion:
+        '- Presentación de un diálogo breve o historieta con ejemplos resaltados de la estructura gramatical meta.',
+      conocimientoPrevio:
+        '- Los estudiantes identifican verbos y vocabulario conocido dentro de las oraciones presentadas.',
+      conflictoCognitivo:
+        '- Why does the verb or auxiliary change in these sentences? When do we use each form?',
+      proposito:
+        '- Los estudiantes deducen y aplican correctamente la estructura gramatical y el vocabulario de la unidad en contextos comunicativos reales.',
+    },
+    defaultProceso: {
+      minutes: 45,
+      adquisicionConocimientos:
+        '- Discovery & Form (15 min): El docente guía la deducción de la forma afirmativa, negativa e interrogativa en la pizarra usando código de colores y preguntas de verificación (CCQs).',
+      aplicacionAprendizaje:
+        '- Controlled Practice (15 min): Resolución de ejercicios de completar y transformar oraciones en el libro.\n- Semi-Controlled Practice (15 min): Creación de oraciones personalizadas sobre su propia vida y verificación en pares.',
+    },
+    defaultCierre: {
+      minutes: 30,
+      evaluacionProduccion:
+        '- Communicative Task (25 min): Dinámica "Find someone who..." o entrevista rápida en parejas empleando la estructura estudiada y reporte oral ante la clase.',
+      metacognicion:
+        '- When do we use this grammar structure?\n- Can you create one original sentence using what we learned today?',
+    },
   },
   {
     id: 'express-45',
-    name: 'Sesión Express (1 Hora Pedagógica)',
-    shortLabel: 'Express 45 min',
+    name: 'Sesión Express de Inglés (1 Hora Pedagógica)',
+    shortLabel: 'Express · 45 min',
+    defaultCompetencyId: 'ing-oral',
     durationMinutes: 45,
-    idealFor: 'Reforzamiento, repaso o bloques de 45 minutos',
+    idealFor: 'Bloques de 45 minutos, refuerzo o repaso de unidad',
     description:
-      'Formato ágil y compacto diseñado para planificar sesiones breves en menos de 3 minutos manteniendo el rigor curricular del CNEB.',
-    sectionsSummary: [
-      'Cabecera simplificada',
-      'Competencia y capacidades clave',
-      'Secuencia ágil (45 min)',
-      'Lista de cotejo rápida',
+      'Versión compacta del mismo modelo institucional ajustada a 45 minutos (Inicio 10 min, Proceso 20 min, Cierre 15 min) para planificar rápido.',
+    highlights: [
+      'Inicio ágil (10 min)',
+      'Proceso focalizado (20 min)',
+      'Cierre comunicativo y metacognición (15 min)',
+      'Mismo formato oficial y Rúbrica lista',
     ],
-    includeCnebScale: false,
-    defaultSequence: [
-      {
-        phase: 'Inicio',
-        pedagogicalProcess: 'Activación y propósito',
-        activities:
-          'Saludo inicial, activación de saberes previos con un reto rápido en la pizarra y comunicación clara del propósito de la clase.',
-        minutes: 10,
-      },
-      {
-        phase: 'Desarrollo',
-        pedagogicalProcess: 'Práctica guiada y producción',
-        activities:
-          'Explicación breve del concepto central seguida de resolución individual o en pares de la actividad práctica, con acompañamiento directo del docente.',
-        minutes: 25,
-      },
-      {
-        phase: 'Cierre',
-        pedagogicalProcess: 'Síntesis y salida',
-        activities:
-          'Revisión conjunta de respuestas, aclaración de dudas puntuales y ticket de salida con una pregunta de metacognición.',
-        minutes: 10,
-      },
-    ],
-  },
-  {
-    id: 'indagacion-cyt',
-    name: 'Sesión de Indagación / Laboratorio',
-    shortLabel: 'Laboratorio CyT',
-    durationMinutes: 90,
-    idealFor: 'Ciencia y Tecnología (Experimentos y método científico)',
-    description:
-      'Organiza el desarrollo en los procesos didácticos de indagación científica: problematización, hipótesis, diseño experimental, registro y análisis de datos.',
-    sectionsSummary: [
-      'Pregunta de indagación e hipótesis',
-      'Diseño experimental y seguridad',
-      'Registro y análisis de resultados',
-      'Conclusiones y comunicación científica',
-    ],
-    includeCnebScale: true,
-    defaultSequence: [
-      {
-        phase: 'Inicio',
-        pedagogicalProcess: 'Planteamiento del problema y propósito',
-        activities:
-          'Observación de un fenómeno natural o demostración breve en el laboratorio. Recojo de ideas previas, planteamiento de la pregunta de indagación, identificación de variables (independiente, dependiente e interviniente) y presentación del propósito.',
-        minutes: 15,
-      },
-      {
-        phase: 'Desarrollo',
-        pedagogicalProcess: 'Hipótesis, experimentación y análisis de datos',
-        activities:
-          '1. Formulación de hipótesis en equipos.\n2. Diseño del procedimiento experimental y medidas de seguridad.\n3. Ejecución de la experiencia, medición y registro de datos en tablas.\n4. Contrastación de resultados con fuentes científicas y elaboración de conclusiones.',
-        minutes: 60,
-      },
-      {
-        phase: 'Cierre',
-        pedagogicalProcess: 'Evaluación, comunicación científica y metacognición',
-        activities:
-          'Exposición breve de conclusiones por equipo, evaluación de dificultades metodológicas encontradas y reflexión metacognitiva sobre el rigor científico.',
-        minutes: 15,
-      },
-    ],
-  },
-  {
-    id: 'taller-abp',
-    name: 'Taller Práctico / Resolución de Problemas (ABP)',
-    shortLabel: 'Taller ABP',
-    durationMinutes: 90,
-    idealFor: 'Matemática (Polya), EPT, Arte y Comunicación',
-    description:
-      'Centrado en el enfoque de resolución de problemas y aprendizaje basado en retos: familiarización, búsqueda de estrategias, ejecución y formalización.',
-    sectionsSummary: [
-      'Situación problemática contextualizada',
-      'Búsqueda y ejecución de estrategias',
-      'Socialización y formalización',
-      'Transferencia a nuevos retos',
-    ],
-    includeCnebScale: true,
-    defaultSequence: [
-      {
-        phase: 'Inicio',
-        pedagogicalProcess: 'Familiarización con el problema y propósito',
-        activities:
-          'Presentación de un problema auténtico de la vida cotidiana. Comprensión lectora del reto mediante preguntas guía (¿De qué trata?, ¿qué datos tenemos?, ¿qué nos piden hallar?) y presentación del propósito.',
-        minutes: 15,
-      },
-      {
-        phase: 'Desarrollo',
-        pedagogicalProcess: 'Búsqueda de estrategias, representación y formalización',
-        activities:
-          '1. Búsqueda y ejecución de estrategias heurísticas en grupos colaborativos.\n2. Socialización de representaciones (gráficas, simbólicas o prototipos) en papelógrafos.\n3. Reflexión y formalización del procedimiento con mediación del docente.\n4. Planteamiento de otros problemas para transferir lo aprendido.',
-        minutes: 60,
-      },
-      {
-        phase: 'Cierre',
-        pedagogicalProcess: 'Reflexión sobre estrategias y evaluación',
-        activities:
-          'Comparación de estrategias más eficientes, autoevaluación según los criterios de logro y cierre metacognitivo.',
-        minutes: 15,
-      },
-    ],
-  },
-  {
-    id: 'evaluacion-formativa',
-    name: 'Sesión de Evaluación Formativa y Retroalimentación',
-    shortLabel: 'Evaluación CNEB',
-    durationMinutes: 90,
-    idealFor: 'Cierre de unidad, exposiciones, productos finales y rúbricas',
-    description:
-      'Enfocada en la valoración de evidencias auténticas, aplicación de rúbricas con escala literal CNEB (AD, A, B, C) y retroalimentación descriptiva.',
-    sectionsSummary: [
-      'Socialización de criterios y rúbrica',
-      'Presentación y valoración de evidencias',
-      'Escala literal CNEB (AD, A, B, C)',
-      'Compromisos de mejora estudiantil',
-    ],
-    includeCnebScale: true,
-    defaultSequence: [
-      {
-        phase: 'Inicio',
-        pedagogicalProcess: 'Socialización de criterios y propósito evaluativo',
-        activities:
-          'El docente recuerda la situación significativa de la unidad, revisa junto con los estudiantes los criterios de la rúbrica o lista de cotejo y explica la dinámica de evaluación y coevaluación.',
-        minutes: 15,
-      },
-      {
-        phase: 'Desarrollo',
-        pedagogicalProcess: 'Demostración de evidencias y retroalimentación formativa',
-        activities:
-          'Los estudiantes presentan, sustentan o completan la evidencia integradora de aprendizaje. El docente aplica el instrumento de evaluación, registra avances y brinda retroalimentación oportuna basada en la escalera de Wilson (clarificar, valorar, expresar inquietudes y hacer sugerencias).',
-        minutes: 60,
-      },
-      {
-        phase: 'Cierre',
-        pedagogicalProcess: 'Autoevaluación y plan de mejora',
-        activities:
-          'Cada estudiante identifica sus fortalezas y escribe un compromiso concreto de mejora para la siguiente experiencia de aprendizaje.',
-        minutes: 15,
-      },
-    ],
+    defaultInicio: {
+      minutes: 10,
+      actividadPrevia:
+        '- Saludo en inglés, asistencia rápida ("Present!") y normas de clase.',
+      motivacion:
+        '- Pregunta o imagen disparadora en pizarra vinculada al tema.',
+      conocimientoPrevio:
+        '- Activación rápida de 5 palabras clave en inglés.',
+      conflictoCognitivo:
+        '- How do we say and use this expression correctly in English?',
+      proposito:
+        '- Los estudiantes practican y consolidan el vocabulario y expresión comunicativa clave de la lección en una actividad breve.',
+    },
+    defaultProceso: {
+      minutes: 20,
+      adquisicionConocimientos:
+        '- Presentación concisa del vocabulario y estructura clave con modelado de pronunciación (8 min).',
+      aplicacionAprendizaje:
+        '- Resolución guiada de la actividad principal del libro y revisión inmediata en pares (12 min).',
+    },
+    defaultCierre: {
+      minutes: 15,
+      evaluacionProduccion:
+        '- Mini-intercambio oral en parejas (10 min) con monitoreo directo del docente.',
+      metacognicion:
+        '- Exit ticket oral: cada estudiante dice una frase usando lo aprendido hoy (5 min).',
+    },
   },
 ];
 
@@ -209,593 +234,334 @@ export function findFormatById(formatId: FormatTemplateId): FormatDefinition {
   return FORMAT_TEMPLATES.find((f) => f.id === formatId) ?? FORMAT_TEMPLATES[0];
 }
 
-export function createStepsFromFormat(formatId: FormatTemplateId): DidacticStep[] {
-  const format = findFormatById(formatId);
-  return format.defaultSequence.map((step, index) => ({
-    ...step,
-    id: `step-${Date.now()}-${index}`,
-  }));
-}
-
-export function createBlankLessonPlan(
-  formatId: FormatTemplateId = 'estandar-minedu',
-  areaId = 'matematica',
-  competencyId?: string
+export function createBlankEnglishPlan(
+  formatId: FormatTemplateId = 'ppp-speaking',
+  competencyId?: EnglishCompetencyId,
+  grade: GradeLevel = '2° Secundaria'
 ): LessonPlan {
   const format = findFormatById(formatId);
-  const area = findAreaById(areaId);
-  const competency =
-    area.competencies.find((c) => c.id === competencyId) ?? area.competencies[0];
-  const today = new Date().toISOString().split('T')[0];
+  const compId = competencyId ?? format.defaultCompetencyId;
+  const comp = findEnglishCompetency(compId);
+  const cycle = getCycleForGrade(grade);
+  const defaultApproach = ENFOQUES_TRANSVERSALES[0];
+
+  const now = new Date();
+  const dateFormatted = `${now.getDate()} / ${now.getMonth() + 1}`;
 
   return {
     id: `plan-${Date.now()}`,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now.toISOString(),
     formatId,
-    institutionName: 'I.E. Secundaria',
-    ugel: 'UGEL 01',
-    teacherName: '',
-    areaId: area.id,
-    grade: '2° Secundaria',
-    section: 'A',
-    cycle: getCycleForGrade('2° Secundaria'),
-    date: today,
-    unitNumber: 'Unidad 01',
-    unitTitle: '',
-    sessionNumber: 'Sesión 01',
+    sessionNumber: '01',
     sessionTitle: '',
-    durationMinutes: format.durationMinutes,
-    competencyId: competency.id,
-    selectedCapacityIds: competency.capacities.slice(0, 2).map((c) => c.id),
-    learningPurpose: '',
-    desempenoPrecisado: '',
-    evidenceOfLearning: '',
-    evaluationInstrument: 'Lista de cotejo',
-    transversalCompetencies: [
-      {
-        competencyId: 'trans-autonomia',
-        capacityIds: ['aut-1', 'aut-2'],
-        application: 'Organiza su tiempo y estrategias para cumplir con la evidencia de la sesión.',
-      },
+    bookPages: 'Pag. Del Libro ',
+    grade,
+    section: 'A',
+    cycle,
+    teacherName: '',
+    date: dateFormatted,
+    schoolYear: String(now.getFullYear()),
+    unitNumber: 'I',
+    competencyId: comp.id,
+    standardText: comp.standards[cycle],
+    selectedCapacityIds: comp.capacities.slice(0, 2).map((c) => c.id),
+    desempenos: '',
+    criteriosEvaluacion: '',
+    evidence: '',
+    instrument: 'Rúbrica',
+    intercurricularCompetency: 'Gestiona su aprendizaje de manera autónoma.',
+    transversalApproachId: defaultApproach.id,
+    transversalValues: defaultApproach.values[0],
+    transversalObservable: defaultApproach.defaultObservable,
+    inicio: { ...format.defaultInicio },
+    proceso: { ...format.defaultProceso },
+    cierre: { ...format.defaultCierre },
+    directorName: '',
+    subDirectorName: '',
+    bibliography:
+      'DISEÑO CURRICULAR NACIONAL DE EDUCACIÓN BÁSICA REGULAR. Ministerio de Educación. Lima, 2016',
+    anexos: [
+      'Páginas del libro',
+      'Instrumento de evaluación: Rúbrica',
+      '-',
+      '-',
     ],
-    transversalApproaches: [
-      {
-        approachId: 'enfoque-bien-comun',
-        value: 'Responsabilidad',
-        observableAction:
-          'Los estudiantes asumen responsabilidades diversas en el equipo respetando los aportes de sus compañeros.',
-      },
-    ],
-    beforeSession: 'Preparar fichas de trabajo impresas, revisar los criterios de evaluación y organizar el mobiliario para trabajo colaborativo.',
-    resourcesAndMaterials: 'Pizarra acrílica, plumones, fichas de trabajo impresas, cuaderno de trabajo del MINEDU.',
-    didacticSequence: createStepsFromFormat(formatId),
-    evaluationCriteria: [
-      {
-        id: 'crit-1',
-        criterion: 'Comprende la situación planteada e identifica los datos o conceptos principales.',
-        evidence: 'Ficha de trabajo resuelta',
-        instrument: 'Lista de cotejo',
-      },
-      {
-        id: 'crit-2',
-        criterion: 'Aplica estrategias pertinentes y sustenta sus conclusiones con claridad.',
-        evidence: 'Exposición o producto final',
-        instrument: 'Lista de cotejo',
-      },
-    ],
-    includeCnebScale: format.includeCnebScale,
-    includeSignatureBlock: true,
+    bookPageImages: [],
+    includeRubric: true,
+    rubricDescriptors: { ...comp.defaultRubric },
+    studentsText: '',
     includeHorseEmblem: true,
-    teacherReflection:
-      '¿Qué avances tuvieron mis estudiantes? ¿Qué dificultades se presentaron? ¿Qué actividades, estrategias y materiales funcionaron y cuáles no?',
+    headerSchoolName: 'I.E.P. Secundaria',
+    headerSubtitle: 'Área de Inglés · Nivel Secundaria',
+    headerIconMode: 'horse',
+    headerCustomIconDataUrl: null,
+    headerIconPosition: 'right',
+    headerRuleColor: '#E69F5C',
   };
 }
 
 export const PRESET_EXAMPLES: PresetExample[] = [
   {
-    id: 'ejemplo-matematica-2do',
-    title: 'Proporcionalidad y porcentajes en el presupuesto familiar',
-    areaName: 'Matemática',
+    id: 'ejemplo-help-doctor-2do',
+    title: '“Help doctor” — Illnesses & Should / Shouldn’t',
     grade: '2° Secundaria',
-    formatId: 'taller-abp',
-    summary: 'Taller ABP con resolución de problemas cotidianos de descuentos e IGV.',
+    competencyLabel: 'Se comunica oralmente',
+    formatId: 'ppp-speaking',
+    summary:
+      'Basado en tu modelo oficial: Role-play Doctor/Paciente usando illnesses y modal should/shouldn’t con Rúbrica completa.',
     plan: {
-      formatId: 'taller-abp',
-      institutionName: 'I.E. José María Arguedas',
-      ugel: 'UGEL 03 - Lima',
-      teacherName: 'Prof. Carlos Mendoza Ríos',
-      areaId: 'matematica',
+      formatId: 'ppp-speaking',
+      sessionNumber: '08',
+      sessionTitle: '“Help doctor”',
+      bookPages: 'Pag. Del Libro 48 - 49',
       grade: '2° Secundaria',
-      section: 'B',
+      section: 'Única',
       cycle: 'Ciclo VI',
-      date: '2026-04-14',
-      unitNumber: 'Unidad 02',
-      unitTitle: 'Tomamos decisiones responsables administrando nuestra economía familiar',
-      sessionNumber: 'Sesión 03',
-      sessionTitle: 'Calculamos descuentos sucesivos e IGV en compras familiares',
-      durationMinutes: 90,
-      competencyId: 'mat-cantidad',
-      selectedCapacityIds: ['mat-cant-1', 'mat-cant-3', 'mat-cant-4'],
-      learningPurpose:
-        'Resolver situaciones problemáticas de compras cotidianas aplicando aumentos, descuentos porcentuales sucesivos e IGV, justificando la opción más conveniente.',
-      desempenoPrecisado:
-        'Establece relaciones entre datos y acciones de comparar cantidades referidas a descuentos sucesivos e IGV; las transforma en expresiones numéricas y justifica sus procedimientos usando propiedades de los números racionales.',
-      evidenceOfLearning:
-        'Cuadro comparativo de presupuestos de compra en papelógrafo y ficha de resolución argumentada.',
-      evaluationInstrument: 'Rúbrica de evaluación analítica',
-      transversalCompetencies: [
-        {
-          competencyId: 'trans-autonomia',
-          capacityIds: ['aut-2', 'aut-3'],
-          application: 'Monitorea sus cálculos y corrige errores de procedimiento durante el trabajo en equipo.',
-        },
+      teacherName: 'Segura Venturo Williams Aaron',
+      date: '14 / 7',
+      schoolYear: '2026',
+      unitNumber: 'IV',
+      competencyId: 'ing-oral',
+      standardText: findEnglishCompetency('ing-oral').standards['Ciclo VI'],
+      selectedCapacityIds: ['ing-or-3', 'ing-or-5'],
+      desempenos:
+        'Organiza sus ideas para expresar problemas de salud (illnesses) y dar consejos médicos, utilizando vocabulario pertinente y el verbo modal apropiado (should / shouldn\'t).\n\nParticipa en un intercambio oral (role-play en parejas), asumiendo el rol de paciente o doctor, expresando dolencias ("I have a...") y respondiendo con recomendaciones de salud claras.',
+      criteriosEvaluacion:
+        'Organiza sus ideas de forma comprensible para expresar correctamente un síntoma y formular un consejo médico adecuado a la situación.\n\nInteractúa con su compañero formulando dolencias y dando consejos utilizando correctamente should (para acciones positivas) y shouldn\'t (para acciones negativas) con una pronunciación inteligible.\n\nParticipa activamente asumiendo su rol (doctor/paciente), usando lenguaje corporal y respetando los acuerdos de convivencia durante el trabajo en parejas.',
+      evidence:
+        'Participación en un diálogo oral (Role-play) asumiendo los roles de paciente y doctor, donde expresan problemas de salud y brindan consejos utilizando should y shouldn\'t.',
+      instrument: 'Rúbrica',
+      intercurricularCompetency: 'Gestiona su aprendizaje de manera autónoma.',
+      transversalApproachId: 'enfoque-bien-comun',
+      transversalValues: 'Empatía y Solidaridad',
+      transversalObservable:
+        'Los estudiantes demuestran preocupación, cuidado y empatía al escuchar los problemas de salud de su compañero (en el rol de "paciente") y al brindarle consejos positivos para su bienestar.',
+      inicio: {
+        minutes: 15,
+        actividadPrevia:
+          '- El docente saluda, da la bienvenida y pregunta “How are you today?”, fomentando respuestas en inglés.\n- El docente realiza una dinámica corta de calentamiento y recuerda las normas de convivencia del aula.\n- El docente toma asistencia indicando a los estudiantes que levanten la mano y respondan “Here!” o “Present!”.',
+        motivacion:
+          '- El docente presenta un video breve o diálogo animado (“At the Doctor’s Office”) para que los estudiantes observen a personajes describiendo síntomas y recibiendo recomendaciones.',
+        conocimientoPrevio:
+          '- El docente realiza mímica de dolores básicos (dolor de cabeza, tos, dolor de estómago) y pide a los estudiantes que mencionen las palabras que conozcan en inglés para activar saberes previos.',
+        conflictoCognitivo:
+          '- How do we say “Me duele la cabeza” in English?\n- If a friend is sick, how do we say “Deberías descansar” o “No deberías tomar bebidas frías”?',
+        proposito:
+          '- Los estudiantes identifican vocabulario sobre problemas de salud (illnesses) y utilizan los verbos modales “Should” y “Shouldn’t” para dar y recibir consejos médicos en un juego de roles.',
+      },
+      proceso: {
+        minutes: 45,
+        adquisicionConocimientos:
+          '- El docente presenta el tema (“Help doctor”), el propósito y los criterios de evaluación.\n- Presenta el vocabulario de salud con flashcards (headache, stomachache, toothache, backache, sore throat, fever, cough) y practican pronunciación.\n- Gramática en contexto: El docente dramatiza estar enfermo (“Oh, I have a fever.”) y escribe dos columnas en pizarra: recomendación positiva (You should rest) y negativa (You shouldn\'t drink cold beverages).\n- Explica el uso de should y shouldn\'t seguido del verbo en forma base.',
+        aplicacionAprendizaje:
+          '- Actividad A (Juego de pizarra - 10 min): “The Good Doctor”. En dos equipos relacionan tarjetas de dolencias con el consejo correcto usando should o shouldn\'t.\n- Actividades B y C del libro (15 min): Completan las páginas 48 y 49 uniendo enfermedades y escribiendo dos recomendaciones para cada problema de salud.\n- El docente explica cómo serán evaluados con la rúbrica en la actividad de cierre (5 min).',
+      },
+      cierre: {
+        minutes: 30,
+        evaluacionProduccion:
+          '- Planificación (5 min): El docente entrega tarjetas de roles a las parejas (Estudiante A: paciente, Estudiante B: doctor).\n- Dinámica de Parejas - "At the Clinic" (15 min): Practican su diálogo: “Doctor, I have a [illness]. What should I do?” — “You should [good advice] and you shouldn\'t [bad action].” Luego intercambian roles.\n- Monitoreo constante: El docente recorre el aula, escucha las interacciones y asiste con la pronunciación.\n- Plenaria (5 min): 2 o 3 parejas voluntarias presentan su dramatización frente a la clase.',
+        metacognicion:
+          '- What health problems did we learn to say in English today?\n- Why do we use "should" and "shouldn\'t"?\n- If a friend has a sore throat, what advice can you give them in English?',
+      },
+      directorName: 'Miss Yessica',
+      subDirectorName: 'Miss Yessica',
+      bibliography:
+        'DISEÑO CURRICULAR NACIONAL DE EDUCACIÓN BÁSICA REGULAR. Ministerio de Educación. Lima, 2016',
+      anexos: [
+        'Páginas del libro (48 - 49)',
+        'Instrumento de evaluación: Rúbrica',
+        '-',
+        '-',
       ],
-      transversalApproaches: [
-        {
-          approachId: 'enfoque-excelencia',
-          value: 'Superación personal',
-          observableAction:
-            'Los estudiantes perseveran en la búsqueda de distintas estrategias matemáticas para verificar sus resultados.',
-        },
-      ],
-      beforeSession:
-        'Imprimir boletas de venta simuladas y catálogos de ofertas de útiles escolares. Organizar grupos de 4 estudiantes.',
-      resourcesAndMaterials:
-        'Catálogos de ofertas impresos, papelógrafos, plumones de colores, fichas de trabajo, cuaderno de trabajo MINEDU.',
-      didacticSequence: [
-        {
-          id: 'm-1',
-          phase: 'Inicio',
-          pedagogicalProcess: 'Familiarización con el problema y propósito',
-          activities:
-            'El docente presenta dos afiches reales de ofertas escolares: Tienda A ofrece "30% de descuento único" y Tienda B ofrece "20% + 10% de descuento adicional". Pregunta: ¿Ambas tiendas cobran lo mismo? Se recogen hipótesis y se comunica el propósito y los criterios de evaluación.',
-          minutes: 15,
-        },
-        {
-          id: 'm-2',
-          phase: 'Desarrollo',
-          pedagogicalProcess: 'Búsqueda de estrategias, representación y formalización',
-          activities:
-            'En equipos cooperativos analizan la situación usando representaciones gráficas (cuadrículas de 100) y cálculo porcentual paso a paso. Socializan sus papelógrafos demostrando por qué 20% + 10% equivale a 28% y no a 30%. El docente formaliza la fórmula de descuento único y el cálculo del IGV (18%), luego resuelven dos retos aplicados al presupuesto familiar.',
-          minutes: 60,
-        },
-        {
-          id: 'm-3',
-          phase: 'Cierre',
-          pedagogicalProcess: 'Reflexión y metacognición',
-          activities:
-            'Se contrastan las hipótesis iniciales con los resultados verificados. Los estudiantes completan una breve ficha metacognitiva sobre qué estrategia les resultó más clara y cómo evitar confusiones al comprar.',
-          minutes: 15,
-        },
-      ],
-      evaluationCriteria: [
-        {
-          id: 'mc-1',
-          criterion: 'Traduce correctamente los descuentos sucesivos y el IGV a expresiones numéricas.',
-          evidence: 'Ficha de trabajo',
-          instrument: 'Rúbrica de evaluación analítica',
-        },
-        {
-          id: 'mc-2',
-          criterion: 'Emplea estrategias de cálculo pertinentes para comparar precios finales.',
-          evidence: 'Cuadro comparativo grupal',
-          instrument: 'Rúbrica de evaluación analítica',
-        },
-        {
-          id: 'mc-3',
-          criterion: 'Sustenta con argumentos numéricos cuál oferta resulta más beneficiosa.',
-          evidence: 'Sustentación oral y escrita',
-          instrument: 'Rúbrica de evaluación analítica',
-        },
-      ],
-      includeCnebScale: true,
-      includeSignatureBlock: true,
+      bookPageImages: [],
+      includeRubric: true,
+      rubricDescriptors: {
+        ...findEnglishCompetency('ing-oral').defaultRubric,
+      },
+      studentsText:
+        'CASTILLO POLO, Luis Kevin\nCERNAQUE SANTAMARIA, Adriel Dennis\nDAMACEN MARTINEZ, Matias Sebastian\nENRIQUEZ GARCIA, Thiago Eduardo\nGALVEZ ALVA, Jorge Alexander\nLOPEZ JUAREZ, Aldair Esau\nPONCE MENDOZA, Emily Celeste\nPONTE SAENZ, Lucy Natzumy',
       includeHorseEmblem: true,
-      teacherReflection:
-        'Verificar si la representación gráfica ayudó a los estudiantes que inicialmente sumaron los porcentajes de forma directa.',
+      headerSchoolName: 'I.E.P. Secundaria',
+      headerSubtitle: 'Área de Inglés · Nivel Secundaria',
+      headerIconMode: 'horse',
+      headerCustomIconDataUrl: null,
+      headerIconPosition: 'right',
+      headerRuleColor: '#E69F5C',
     },
   },
   {
-    id: 'ejemplo-comunicacion-3ro',
-    title: 'Planificamos y redactamos una columna de opinión',
-    areaName: 'Comunicación',
+    id: 'ejemplo-reading-3ro',
+    title: '“Digital Balance for Teens” — Reading Comprehension',
     grade: '3° Secundaria',
-    formatId: 'estandar-minedu',
-    summary: 'Sesión estándar MINEDU de producción escrita con planificación y revisión.',
+    competencyLabel: 'Lee diversos tipos de textos',
+    formatId: 'reading-comprehension',
+    summary:
+      'Sesión Ciclo VII de comprensión lectora sobre uso saludable de redes sociales con skimming y scanning.',
     plan: {
-      formatId: 'estandar-minedu',
-      institutionName: 'I.E. Emblemática Juana Alarco de Dammert',
-      ugel: 'UGEL 07 - San Borja',
-      teacherName: 'Prof. Lucía Paredes Salgado',
-      areaId: 'comunicacion',
+      formatId: 'reading-comprehension',
+      sessionNumber: '04',
+      sessionTitle: '“Digital Balance for Teens”',
+      bookPages: 'Pag. Del Libro 32 - 33',
       grade: '3° Secundaria',
       section: 'A',
       cycle: 'Ciclo VII',
-      date: '2026-05-06',
-      unitNumber: 'Unidad 03',
-      unitTitle: 'Expresamos nuestra postura crítica frente al uso responsable de las redes sociales',
-      sessionNumber: 'Sesión 04',
-      sessionTitle: 'Planificamos y escribimos el borrador de nuestra columna de opinión',
-      durationMinutes: 90,
-      competencyId: 'com-escribe',
-      selectedCapacityIds: ['com-es-1', 'com-es-2', 'com-es-3', 'com-es-4'],
-      learningPurpose:
-        'Planificar y redactar el primer borrador de una columna de opinión con tesis clara y dos argumentos sólidos sobre el uso responsable de redes sociales en adolescentes.',
-      desempenoPrecisado:
-        'Adecúa su columna de opinión al propósito comunicativo y al registro formal; organiza sus ideas en introducción, argumentos y conclusión utilizando conectores lógicos de causa, contraste y consecuencia.',
-      evidenceOfLearning:
-        'Cuadro de planificación textual y primer borrador de la columna de opinión (350 palabras).',
-      evaluationInstrument: 'Lista de cotejo',
-      transversalCompetencies: [
-        {
-          competencyId: 'trans-tic',
-          capacityIds: ['tic-2', 'tic-4'],
-          application: 'Consulta fuentes confiables digitales para respaldar los argumentos de su texto.',
-        },
+      teacherName: 'Prof. Valeria Ramos',
+      date: '18 / 5',
+      schoolYear: '2026',
+      unitNumber: 'II',
+      competencyId: 'ing-lee',
+      standardText: findEnglishCompetency('ing-lee').standards['Ciclo VII'],
+      selectedCapacityIds: ['ing-le-1', 'ing-le-2', 'ing-le-3'],
+      desempenos:
+        'Identifica información explícita, relevante y complementaria en un artículo en inglés sobre hábitos digitales en adolescentes.\n\nDeduce el significado de palabras y expresiones en contexto y opina sobre el impacto del tiempo frente a pantallas justificando sus ideas.',
+      criteriosEvaluacion:
+        'Localiza datos específicos en el texto mediante la técnica de scanning.\n\nInfiere la idea principal y el significado de vocabulario tecnológico por contexto.\n\nExpresa una postura personal fundamentada en inglés sobre el equilibrio digital.',
+      evidence:
+        'Ficha de comprensión lectora resuelta y párrafo breve de opinión crítica sobre hábitos digitales.',
+      instrument: 'Rúbrica',
+      intercurricularCompetency:
+        'Se desenvuelve en entornos virtuales generados por las TIC.',
+      transversalApproachId: 'enfoque-excelencia',
+      transversalValues: 'Superación personal',
+      transversalObservable:
+        'Los estudiantes reflexionan sobre sus propios hábitos de estudio y uso responsable del celular para mejorar su desempeño académico.',
+      inicio: {
+        minutes: 15,
+        actividadPrevia:
+          '- Saludo en inglés, control de asistencia ("Present!") y repaso de acuerdos de convivencia.',
+        motivacion:
+          '- El docente muestra una infografía con el promedio diario de horas frente a pantallas en adolescentes y pregunta: "How many hours a day do you spend on your phone?"',
+        conocimientoPrevio:
+          '- Lluvia de ideas en inglés sobre actividades online y offline (scrolling, streaming, studying, sleeping, exercising).',
+        conflictoCognitivo:
+          '- How can we identify the main idea of an English article in less than two minutes?\n- Is technology helping or distracting teenagers today?',
+        proposito:
+          '- Los estudiantes comprenden un artículo en inglés sobre equilibrio digital identificando ideas principales, detalles específicos e infiriendo vocabulario en contexto.',
+      },
+      proceso: {
+        minutes: 45,
+        adquisicionConocimientos:
+          '- Pre-Reading (15 min): Presentación de 6 términos clave del artículo (screen time, notification, focus, addiction, mindful, unplug) mediante asociación con definiciones en inglés.',
+        aplicacionAprendizaje:
+          '- Skimming (10 min): Lectura rápida del artículo de la pág. 32 para elegir el mejor subtítulo para cada párrafo.\n- Scanning (20 min): Lectura detallada para resolver ítems de True/False/Not Given y responder 4 preguntas de inferencia en la pág. 33.',
+      },
+      cierre: {
+        minutes: 30,
+        evaluacionProduccion:
+          '- Post-Reading (20 min): En parejas completan el cuadro "My Digital Habits" y redactan 3 consejos en inglés para mantener un equilibrio saludable.\n- Plenaria (5 min): Socialización de los mejores consejos y retroalimentación.',
+        metacognicion:
+          '- What reading strategy was most useful today?\n- Which new English words can you remember without looking at the book?',
+      },
+      directorName: 'Dirección General',
+      subDirectorName: 'Subdirección Académica',
+      bibliography:
+        'DISEÑO CURRICULAR NACIONAL DE EDUCACIÓN BÁSICA REGULAR. Ministerio de Educación. Lima, 2016',
+      anexos: [
+        'Páginas del libro (32 - 33)',
+        'Instrumento de evaluación: Rúbrica de Reading',
+        '-',
+        '-',
       ],
-      transversalApproaches: [
-        {
-          approachId: 'enfoque-derechos',
-          value: 'Diálogo y concertación',
-          observableAction:
-            'Los estudiantes expresan sus opiniones con fundamento y respetan las posturas divergentes de sus compañeros.',
-        },
-      ],
-      beforeSession:
-        'Seleccionar un ejemplo breve de columna de opinión juvenil y preparar la ficha de planificación y lista de cotejo.',
-      resourcesAndMaterials:
-        'Texto modelo impreso, ficha de planificación, guía de conectores lógicos, hojas rayadas, pizarra y plumones.',
-      didacticSequence: [
-        {
-          id: 'c-1',
-          phase: 'Inicio',
-          pedagogicalProcess: 'Motivación, saberes previos y conflicto cognitivo',
-          activities:
-            'Lectura comentada de un titular polémico sobre el tiempo frente a pantallas en secundaria. Se recogen opiniones rápidas y se pregunta: ¿Qué diferencia a un comentario impulsivo de una columna de opinión fundamentada? Se presenta el propósito y criterios.',
-          minutes: 15,
-        },
-        {
-          id: 'c-2',
-          phase: 'Desarrollo',
-          pedagogicalProcess: 'Planificación, textualización y revisión entre pares',
-          activities:
-            '1. Planificación: completan el cuadro (destinatario, propósito, tesis, argumentos y registro).\n2. Textualización: redactan el primer borrador cuidando la estructura y el uso de conectores argumentativos con monitoreo individual del docente.\n3. Revisión: intercambian borradores en parejas aplicando la lista de cotejo para proponer mejoras.',
-          minutes: 60,
-        },
-        {
-          id: 'c-3',
-          phase: 'Cierre',
-          pedagogicalProcess: 'Socialización breve y metacognición',
-          activities:
-            'Dos voluntarios leen su tesis y argumento principal. Reflexión grupal sobre qué parte de la redacción les demandó mayor esfuerzo y cómo mejorarán la versión final.',
-          minutes: 15,
-        },
-      ],
-      evaluationCriteria: [
-        {
-          id: 'cc-1',
-          criterion: 'Define claramente la tesis y el propósito comunicativo en su cuadro de planificación.',
-          evidence: 'Cuadro de planificación',
-          instrument: 'Lista de cotejo',
-        },
-        {
-          id: 'cc-2',
-          criterion: 'Desarrolla al menos dos argumentos coherentes utilizando conectores pertinentes.',
-          evidence: 'Primer borrador de columna',
-          instrument: 'Lista de cotejo',
-        },
-        {
-          id: 'cc-3',
-          criterion: 'Aplica correctamente signos de puntuación y ortografía básica.',
-          evidence: 'Primer borrador revisado',
-          instrument: 'Lista de cotejo',
-        },
-      ],
-      includeCnebScale: true,
-      includeSignatureBlock: true,
+      bookPageImages: [],
+      includeRubric: true,
+      rubricDescriptors: {
+        ...findEnglishCompetency('ing-lee').defaultRubric,
+      },
+      studentsText: '',
       includeHorseEmblem: true,
-      teacherReflection:
-        'Anotar qué conectores lógicos requieren mayor refuerzo antes de redactar la versión final.',
+      headerSchoolName: 'I.E.P. Secundaria',
+      headerSubtitle: 'Área de Inglés · Nivel Secundaria',
+      headerIconMode: 'horse',
+      headerCustomIconDataUrl: null,
+      headerIconPosition: 'right',
+      headerRuleColor: '#E69F5C',
     },
   },
   {
-    id: 'ejemplo-cyt-4to',
-    title: 'Factores que influyen en la actividad enzimática',
-    areaName: 'Ciencia y Tecnología',
-    grade: '4° Secundaria',
-    formatId: 'indagacion-cyt',
-    summary: 'Sesión experimental de laboratorio siguiendo los 5 procesos de indagación.',
-    plan: {
-      formatId: 'indagacion-cyt',
-      institutionName: 'I.E. Alfonso Ugarte',
-      ugel: 'UGEL 03 - Lima',
-      teacherName: 'Prof. Jorge Villanueva Castro',
-      areaId: 'cyt',
-      grade: '4° Secundaria',
-      section: 'C',
-      cycle: 'Ciclo VII',
-      date: '2026-06-10',
-      unitNumber: 'Unidad 04',
-      unitTitle: 'Comprendemos las reacciones químicas que sostienen la vida celular',
-      sessionNumber: 'Sesión 02',
-      sessionTitle: 'Indagamos cómo la temperatura afecta la acción de la enzima catalasa',
-      durationMinutes: 90,
-      competencyId: 'cyt-indaga',
-      selectedCapacityIds: ['cyt-in-1', 'cyt-in-2', 'cyt-in-3', 'cyt-in-4', 'cyt-in-5'],
-      learningPurpose:
-        'Indagar experimentalmente el efecto de la temperatura sobre la velocidad de descomposición del peróxido de hidrógeno por la enzima catalasa presente en la papa.',
-      desempenoPrecisado:
-        'Formula preguntas de indagación e hipótesis relacionando temperatura y actividad enzimática; diseña y ejecuta pruebas controladas midiendo la altura de espuma generada, analiza los datos en tablas y comunica conclusiones científicas.',
-      evidenceOfLearning:
-        'Informe breve de laboratorio con tabla de mediciones, gráfico de barras y conclusiones contrastadas.',
-      evaluationInstrument: 'Rúbrica de evaluación analítica',
-      transversalCompetencies: [
-        {
-          competencyId: 'trans-autonomia',
-          capacityIds: ['aut-1', 'aut-2'],
-          application: 'Cumple las normas de bioseguridad y coordina los tiempos de medición experimental.',
-        },
-      ],
-      transversalApproaches: [
-        {
-          approachId: 'enfoque-ambiental',
-          value: 'Respeto a toda forma de vida',
-          observableAction:
-            'Dispone adecuadamente los residuos orgánicos y reactivos tras culminar la práctica de laboratorio.',
-        },
-      ],
-      beforeSession:
-        'Preparar agua oxigenada (H2O2 10 vol.), cubos de papa cruda, papa refrigerada y papa hervida, tubos de ensayo, reglas y cronómetros.',
-      resourcesAndMaterials:
-        'Tubos de ensayo, gradilla, agua oxigenada, muestras de papa (fría, ambiente, cocida), regla milimetrada, ficha de laboratorio.',
-      didacticSequence: [
-        {
-          id: 'cy-1',
-          phase: 'Inicio',
-          pedagogicalProcess: 'Problematización e identificación de variables',
-          activities:
-            'El docente vierte unas gotas de agua oxigenada sobre un trozo de papa cruda observando el burbujeo inmediato. Pregunta por qué ocurre y qué pasaría si la papa estuviera cocida. Se redacta la pregunta de indagación, identificando variable independiente (temperatura) y dependiente (altura de espuma).',
-          minutes: 15,
-        },
-        {
-          id: 'cy-2',
-          phase: 'Desarrollo',
-          pedagogicalProcess: 'Hipótesis, experimentación y análisis de resultados',
-          activities:
-            '1. Cada equipo plantea su hipótesis científica.\n2. Ejecutan la prueba con 3 muestras (fría, ambiente, hervida) agregando igual volumen de H2O2 y miden la altura de espuma en milímetros a los 60 segundos.\n3. Registran resultados en una tabla comparativa, elaboran un gráfico y contrastan con el concepto de desnaturalización enzimática.',
-          minutes: 60,
-        },
-        {
-          id: 'cy-3',
-          phase: 'Cierre',
-          pedagogicalProcess: 'Comunicación científica y metacognición',
-          activities:
-            'Los equipos comparten si validaron o refutaron su hipótesis y señalan posibles fuentes de error experimental. Cierre metacognitivo y limpieza de mesas.',
-          minutes: 15,
-        },
-      ],
-      evaluationCriteria: [
-        {
-          id: 'cyc-1',
-          criterion: 'Plantea una hipótesis coherente relacionando las variables independiente y dependiente.',
-          evidence: 'Ficha de indagación',
-          instrument: 'Rúbrica de evaluación analítica',
-        },
-        {
-          id: 'cyc-2',
-          criterion: 'Registra mediciones precisas en tablas y las representa en un gráfico pertinente.',
-          evidence: 'Tabla y gráfico de resultados',
-          instrument: 'Rúbrica de evaluación analítica',
-        },
-        {
-          id: 'cyc-3',
-          criterion: 'Sustenta sus conclusiones usando conocimientos científicos sobre desnaturalización.',
-          evidence: 'Conclusiones del informe',
-          instrument: 'Rúbrica de evaluación analítica',
-        },
-      ],
-      includeCnebScale: true,
-      includeSignatureBlock: true,
-      includeHorseEmblem: true,
-      teacherReflection:
-        'Evaluar si el control de variables intervinientes (tamaño del cubo de papa) fue comprendido por todos los equipos.',
-    },
-  },
-  {
-    id: 'ejemplo-ccss-1ro',
-    title: 'Fuentes históricas sobre el Tahuantinsuyo',
-    areaName: 'Ciencias Sociales',
-    grade: '1° Secundaria',
-    formatId: 'express-45',
-    summary: 'Sesión express de 45 minutos para análisis crítico de fuentes primarias.',
-    plan: {
-      formatId: 'express-45',
-      institutionName: 'I.E. Inca Garcilaso de la Vega',
-      ugel: 'UGEL Cusco',
-      teacherName: 'Prof. Rosa Huamán Quispe',
-      areaId: 'ccss',
-      grade: '1° Secundaria',
-      section: 'A',
-      cycle: 'Ciclo VI',
-      date: '2026-07-08',
-      unitNumber: 'Unidad 04',
-      unitTitle: 'Valoramos el legado organizativo de las civilizaciones andinas',
-      sessionNumber: 'Sesión 01',
-      sessionTitle: 'Analizamos fuentes históricas sobre la reciprocidad en el Tahuantinsuyo',
-      durationMinutes: 45,
-      competencyId: 'ccss-historia',
-      selectedCapacityIds: ['ccss-hi-1', 'ccss-hi-3'],
-      learningPurpose:
-        'Clasificar fuentes primarias y secundarias sobre el ayni y la minka para explicar cómo la reciprocidad organizaba el trabajo en el Tahuantinsuyo.',
-      desempenoPrecisado:
-        'Utiliza fuentes históricas diversas (crónicas e ilustraciones de Guamán Poma) para obtener información sobre las formas de trabajo comunitario incaico y explica su vigencia en la actualidad.',
-      evidenceOfLearning:
-        'Cuadro de análisis de fuentes históricas completado y respuesta argumentada breve.',
-      evaluationInstrument: 'Lista de cotejo',
-      transversalCompetencies: [
-        {
-          competencyId: 'trans-autonomia',
-          capacityIds: ['aut-1'],
-          application: 'Identifica qué información requiere extraer de cada fuente para cumplir el reto.',
-        },
-      ],
-      transversalApproaches: [
-        {
-          approachId: 'enfoque-intercultural',
-          value: 'Respeto a la identidad cultural',
-          observableAction:
-            'Valora los saberes ancestrales de cooperación andina y los relaciona con prácticas comunitarias actuales.',
-        },
-      ],
-      beforeSession: 'Fotocopiar la ficha con dos fragmentos cortos (crónica de Guamán Poma y texto historiográfico actual).',
-      resourcesAndMaterials: 'Ficha de lectura con imágenes de Guamán Poma, cuaderno, plumones y pizarra.',
-      didacticSequence: [
-        {
-          id: 'cs-1',
-          phase: 'Inicio',
-          pedagogicalProcess: 'Activación y propósito',
-          activities:
-            'Se muestra una ilustración de Guamán Poma sobre labores agrícolas en comunidad. Pregunta disparadora: ¿Cómo sabemos hoy cómo trabajaban los incas hace más de 500 años? Comunicación del propósito.',
-          minutes: 10,
-        },
-        {
-          id: 'cs-2',
-          phase: 'Desarrollo',
-          pedagogicalProcess: 'Análisis de fuentes y sistematización',
-          activities:
-            'En pares leen las dos fuentes, identifican autor, época y tipo de fuente (primaria o secundaria), y completan el cuadro comparativo explicando en qué consistían el ayni y la minka.',
-          minutes: 25,
-        },
-        {
-          id: 'cs-3',
-          phase: 'Cierre',
-          pedagogicalProcess: 'Síntesis y metacognición',
-          activities:
-            'Puesta en común rápida de dos ejemplos actuales de solidaridad comunitaria y cierre con pregunta de salida.',
-          minutes: 10,
-        },
-      ],
-      evaluationCriteria: [
-        {
-          id: 'csc-1',
-          criterion: 'Distingue con precisión entre fuente primaria y secundaria señalando autor y época.',
-          evidence: 'Cuadro de análisis de fuentes',
-          instrument: 'Lista de cotejo',
-        },
-        {
-          id: 'csc-2',
-          criterion: 'Explica con sus propias palabras la importancia de la reciprocidad andina.',
-          evidence: 'Respuesta breve en cuaderno',
-          instrument: 'Lista de cotejo',
-        },
-      ],
-      includeCnebScale: false,
-      includeSignatureBlock: true,
-      includeHorseEmblem: true,
-      teacherReflection: 'Revisar la comprensión de vocabulario histórico en los estudiantes de 1° grado.',
-    },
-  },
-  {
-    id: 'ejemplo-dpcc-5to',
-    title: 'Deliberamos sobre asuntos públicos en nuestra comunidad',
-    areaName: 'Desarrollo Personal, Ciudadanía y Cívica',
+    id: 'ejemplo-writing-5to',
+    title: '“My Eco-Friendly Action Plan” — Opinion Paragraph',
     grade: '5° Secundaria',
-    formatId: 'evaluacion-formativa',
-    summary: 'Sesión de evaluación formativa con debate público y escala CNEB.',
+    competencyLabel: 'Escribe diversos tipos de textos',
+    formatId: 'writing-workshop',
+    summary:
+      'Taller Ciclo VII de redacción en inglés con conectores argumentativos, First Conditional y revisión entre pares.',
     plan: {
-      formatId: 'evaluacion-formativa',
-      institutionName: 'I.E. Nuestra Señora de Guadalupe',
-      ugel: 'UGEL 03 - Lima',
-      teacherName: 'Prof. Elena Salazar Torres',
-      areaId: 'dpcc',
+      formatId: 'writing-workshop',
+      sessionNumber: '06',
+      sessionTitle: '“My Eco-Friendly Action Plan”',
+      bookPages: 'Pag. Del Libro 64 - 65',
       grade: '5° Secundaria',
-      section: 'D',
+      section: 'B',
       cycle: 'Ciclo VII',
-      date: '2026-08-20',
-      unitNumber: 'Unidad 05',
-      unitTitle: 'Ejercemos una ciudadanía activa frente a los desafíos de nuestra localidad',
-      sessionNumber: 'Sesión 06',
-      sessionTitle: 'Sustentamos propuestas ciudadanas en una mesa de deliberación',
-      durationMinutes: 90,
-      competencyId: 'dpcc-convive',
-      selectedCapacityIds: ['dpcc-co-3', 'dpcc-co-4', 'dpcc-co-5'],
-      learningPurpose:
-        'Deliberar democráticamente sobre un asunto público local (seguridad vial escolar o gestión de residuos), sustentando propuestas viables basadas en derechos y deberes ciudadanos.',
-      desempenoPrecisado:
-        'Delibera sobre asuntos públicos que afectan los derechos de la comunidad escolar sustentando su posición en argumentos razonados, normas vigentes y principios democráticos, y arriba a consensos respetuosos.',
-      evidenceOfLearning:
-        'Participación en mesa de deliberación y acta de propuestas ciudadanas consensuadas.',
-      evaluationInstrument: 'Escala de valoración (AD, A, B, C)',
-      transversalCompetencies: [
-        {
-          competencyId: 'trans-autonomia',
-          capacityIds: ['aut-3'],
-          application: 'Evalúa la solidez de sus argumentos a partir de la retroalimentación del docente y sus pares.',
-        },
+      teacherName: 'Prof. Daniel Quispe',
+      date: '22 / 8',
+      schoolYear: '2026',
+      unitNumber: 'V',
+      competencyId: 'ing-escribe',
+      standardText: findEnglishCompetency('ing-escribe').standards['Ciclo VII'],
+      selectedCapacityIds: ['ing-es-1', 'ing-es-2', 'ing-es-3', 'ing-es-4'],
+      desempenos:
+        'Adecúa su texto argumentativo en inglés al propósito de proponer soluciones ambientales escolares.\n\nOrganiza sus ideas en introducción, desarrollo y conclusión empleando conectores causales y condicionales (if, because, therefore, however) con ortografía y puntuación pertinentes.',
+      criteriosEvaluacion:
+        'Adecúa el texto al propósito comunicativo y destinatario escolar.\n\nUsa correctamente First Conditional y conectores de causa y consecuencia.\n\nRevisa y corrige errores de ortografía y gramática en su versión final.',
+      evidence:
+        'Texto escrito en inglés (120–150 palabras) presentando un plan de acción eco-amigable para el colegio.',
+      instrument: 'Rúbrica',
+      intercurricularCompetency: 'Gestiona su aprendizaje de manera autónoma.',
+      transversalApproachId: 'enfoque-ambiental',
+      transversalValues: 'Solidaridad planetaria',
+      transversalObservable:
+        'Los estudiantes proponen acciones concretas y viables para reducir residuos plásticos y ahorrar energía en la institución educativa.',
+      inicio: {
+        minutes: 15,
+        actividadPrevia:
+          '- Saludo en inglés, control de asistencia y recordatorio de los acuerdos del taller de redacción.',
+        motivacion:
+          '- El docente muestra fotos de campañas ecológicas escolares alrededor del mundo y pregunta: "What happens if we reduce plastic in our school?"',
+        conocimientoPrevio:
+          '- Activación de conectores (First, In addition, However, Therefore) y estructuras con If + Present Simple, will + verb.',
+        conflictoCognitivo:
+          '- How do we structure a persuasive short text in English so our ideas sound clear and convincing?',
+        proposito:
+          '- Los estudiantes planifican, redactan y editan un texto breve en inglés proponiendo acciones eco-amigables con conectores pertinentes y First Conditional.',
+      },
+      proceso: {
+        minutes: 45,
+        adquisicionConocimientos:
+          '- Análisis de modelo (15 min): Revisión del texto ejemplo en la pág. 64 destacando topic sentence, supporting arguments, linkers y conclusión.',
+        aplicacionAprendizaje:
+          '- Planning (10 min): Llenado del organizador gráfico con 3 problemas ambientales del colegio y 3 propuestas en inglés.\n- Drafting (20 min): Redacción del primer borrador integrando al menos dos oraciones en First Conditional y tres conectores.',
+      },
+      cierre: {
+        minutes: 30,
+        evaluacionProduccion:
+          '- Peer Review (10 min): Intercambio de borradores usando una lista rápida de verificación ortográfica y gramatical.\n- Final Draft (15 min): Redacción de la versión final limpia y entrega para evaluación con rúbrica.',
+        metacognicion:
+          '- Which connectors made your text more coherent?\n- What grammar mistake did you fix after peer review?',
+      },
+      directorName: 'Dirección General',
+      subDirectorName: 'Subdirección Académica',
+      bibliography:
+        'DISEÑO CURRICULAR NACIONAL DE EDUCACIÓN BÁSICA REGULAR. Ministerio de Educación. Lima, 2016',
+      anexos: [
+        'Páginas del libro (64 - 65)',
+        'Instrumento de evaluación: Rúbrica de Writing',
+        '-',
+        '-',
       ],
-      transversalApproaches: [
-        {
-          approachId: 'enfoque-derechos',
-          value: 'Conciencia de derechos',
-          observableAction:
-            'Sustenta sus propuestas reconociendo a todas las personas como sujetos de derechos y deberes.',
-        },
-      ],
-      beforeSession:
-        'Disponer el aula en semicírculo para la mesa de deliberación y entregar a cada equipo la escala de valoración.',
-      resourcesAndMaterials:
-        'Fichas de propuestas ciudadanas, Constitución Política (artículos seleccionados), cronómetro, escala de valoración impresa.',
-      didacticSequence: [
-        {
-          id: 'dp-1',
-          phase: 'Inicio',
-          pedagogicalProcess: 'Socialización de criterios y reglas de deliberación',
-          activities:
-            'Se repasan las normas de respeto, escucha activa y turnos de palabra. El docente revisa los criterios de la escala de valoración (AD, A, B, C) con toda la clase.',
-          minutes: 15,
-        },
-        {
-          id: 'dp-2',
-          phase: 'Desarrollo',
-          pedagogicalProcess: 'Mesa de deliberación y retroalimentación formativa',
-          activities:
-            'Cada equipo expone su diagnóstico y propuesta de acción ciudadana (5 min) y responde preguntas de sus compañeros. Al finalizar cada bloque, el docente ofrece retroalimentación descriptiva valorando el sustento ético y legal de las posturas y promoviendo acuerdos consensuados.',
-          minutes: 60,
-        },
-        {
-          id: 'dp-3',
-          phase: 'Cierre',
-          pedagogicalProcess: 'Consenso final y autoevaluación',
-          activities:
-            'Se lee el acta final con las tres propuestas priorizadas por el aula y cada estudiante completa su ficha de autoevaluación ciudadana.',
-          minutes: 15,
-        },
-      ],
-      evaluationCriteria: [
-        {
-          id: 'dpc-1',
-          criterion: 'Sustenta su postura sobre el asunto público con evidencias y marco de derechos.',
-          evidence: 'Intervención en mesa de deliberación',
-          instrument: 'Escala de valoración (AD, A, B, C)',
-        },
-        {
-          id: 'dpc-2',
-          criterion: 'Escucha activamente y responde a posturas opuestas sin descalificaciones.',
-          evidence: 'Observación directa en debate',
-          instrument: 'Escala de valoración (AD, A, B, C)',
-        },
-        {
-          id: 'dpc-3',
-          criterion: 'Formula propuestas viables orientadas al bien común escolar o local.',
-          evidence: 'Acta de propuestas consensuadas',
-          instrument: 'Escala de valoración (AD, A, B, C)',
-        },
-      ],
-      includeCnebScale: true,
-      includeSignatureBlock: true,
+      bookPageImages: [],
+      includeRubric: true,
+      rubricDescriptors: {
+        ...findEnglishCompetency('ing-escribe').defaultRubric,
+      },
+      studentsText: '',
       includeHorseEmblem: true,
-      teacherReflection:
-        'Registrar el nivel de autonomía alcanzado en la argumentación oral y los acuerdos logrados.',
+      headerSchoolName: 'I.E.P. Secundaria',
+      headerSubtitle: 'Área de Inglés · Nivel Secundaria',
+      headerIconMode: 'horse',
+      headerCustomIconDataUrl: null,
+      headerIconPosition: 'right',
+      headerRuleColor: '#E69F5C',
     },
   },
 ];

@@ -4,31 +4,46 @@ import { CurriculumExplorer } from './components/CurriculumExplorer';
 import { DocumentPreview } from './components/DocumentPreview';
 import {
   EditorToolbar,
+  type WordHeaderConfig,
   type WorkspaceLayout,
 } from './components/EditorToolbar';
 import { LessonForm } from './components/LessonForm';
 import { SavedPlansView } from './components/SavedPlansView';
 import { TemplatesGallery } from './components/TemplatesGallery';
 import { TopBar, type AppView } from './components/TopBar';
+import { findEnglishCompetency } from './data/cnebSecundaria';
 import {
   PRESET_EXAMPLES,
-  createBlankLessonPlan,
-  createStepsFromFormat,
+  createBlankEnglishPlan,
   findFormatById,
 } from './data/templates';
-import type { FormatTemplateId, LessonPlan } from './types/lessonPlan';
-import { exportLessonPlanToDocx } from './utils/exportDocx';
+import type {
+  CycleLevel,
+  EnglishCompetencyId,
+  FormatTemplateId,
+  LessonPlan,
+} from './types/lessonPlan';
 
-const STORAGE_SAVED_KEY = 'equus_planea_saved_plans_v1';
-const STORAGE_DRAFT_KEY = 'equus_planea_active_draft_v1';
+const STORAGE_SAVED_KEY = 'equus_ingles_saved_plans_v2';
+const STORAGE_DRAFT_KEY = 'equus_ingles_active_draft_v2';
 
 function loadInitialPlan(): LessonPlan {
   try {
     const raw = localStorage.getItem(STORAGE_DRAFT_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as LessonPlan;
-      if (parsed && parsed.id && parsed.areaId && Array.isArray(parsed.didacticSequence)) {
-        return parsed;
+      const parsed = JSON.parse(raw) as Partial<LessonPlan>;
+      if (parsed && parsed.id && parsed.inicio && parsed.proceso && parsed.cierre) {
+        return {
+          ...PRESET_EXAMPLES[0].plan,
+          ...parsed,
+          headerSchoolName: parsed.headerSchoolName ?? 'I.E.P. Secundaria',
+          headerSubtitle: parsed.headerSubtitle ?? 'Área de Inglés · Nivel Secundaria',
+          headerIconMode:
+            parsed.headerIconMode ?? (parsed.includeHorseEmblem === false ? 'none' : 'horse'),
+          headerCustomIconDataUrl: parsed.headerCustomIconDataUrl ?? null,
+          headerIconPosition: parsed.headerIconPosition ?? 'right',
+          headerRuleColor: parsed.headerRuleColor ?? '#E69F5C',
+        } as LessonPlan;
       }
     }
   } catch {
@@ -64,21 +79,19 @@ export default function App() {
   const [justSaved, setJustSaved] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Persist active draft locally
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_DRAFT_KEY, JSON.stringify(plan));
     } catch {
-      // Ignore storage quota errors
+      // Ignore quota errors (e.g. if very large book page images are attached)
     }
   }, [plan]);
 
-  // Persist saved plans library
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_SAVED_KEY, JSON.stringify(savedPlans));
     } catch {
-      // Ignore storage quota errors
+      // Ignore quota errors
     }
   }, [savedPlans]);
 
@@ -93,6 +106,7 @@ export default function App() {
     if (isExporting) return;
     setIsExporting(true);
     try {
+      const { exportLessonPlanToDocx } = await import('./utils/exportDocx');
       const fileName = await exportLessonPlanToDocx(targetPlan);
       showToast(`Word descargado: ${fileName}`);
     } catch {
@@ -104,27 +118,50 @@ export default function App() {
 
   const handleSelectFormat = (formatId: FormatTemplateId) => {
     const fmt = findFormatById(formatId);
+    const comp = findEnglishCompetency(fmt.defaultCompetencyId);
     setPlan((prev) => ({
       ...prev,
       formatId,
-      durationMinutes: fmt.durationMinutes,
-      includeCnebScale: fmt.includeCnebScale,
-      didacticSequence: createStepsFromFormat(formatId),
+      competencyId: comp.id,
+      standardText: comp.standards[prev.cycle],
+      selectedCapacityIds: comp.capacities.slice(0, 2).map((c) => c.id),
+      rubricDescriptors: { ...comp.defaultRubric },
+      inicio: { ...fmt.defaultInicio },
+      proceso: { ...fmt.defaultProceso },
+      cierre: { ...fmt.defaultCierre },
       updatedAt: new Date().toISOString(),
     }));
     showToast(`Formato aplicado: ${fmt.shortLabel}`);
   };
 
+  const handleUpdateHeader = (patch: Partial<WordHeaderConfig>) => {
+    setPlan((prev) => ({
+      ...prev,
+      ...patch,
+      includeHorseEmblem:
+        patch.headerIconMode !== undefined
+          ? patch.headerIconMode !== 'none'
+          : prev.includeHorseEmblem,
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
   const handleLoadExample = (exampleId: string) => {
     const example = PRESET_EXAMPLES.find((ex) => ex.id === exampleId);
     if (!example) return;
-    setPlan({
+    setPlan((prev) => ({
       ...example.plan,
+      headerSchoolName: prev.headerSchoolName,
+      headerSubtitle: prev.headerSubtitle,
+      headerIconMode: prev.headerIconMode,
+      headerCustomIconDataUrl: prev.headerCustomIconDataUrl,
+      headerIconPosition: prev.headerIconPosition,
+      headerRuleColor: prev.headerRuleColor,
       id: `plan-${Date.now()}`,
       updatedAt: new Date().toISOString(),
-    });
+    }));
     setActiveView('editor');
-    showToast(`Ejemplo cargado: ${example.areaName} (${example.grade})`);
+    showToast(`Ejemplo cargado: ${example.grade} · ${example.title}`);
   };
 
   const handleSavePlan = () => {
@@ -141,28 +178,52 @@ export default function App() {
       return [stamped, ...prev];
     });
     setJustSaved(true);
-    showToast('Planeación guardada en "Mis Planes"');
+    showToast('Sesión guardada en "Mis Planes"');
     setTimeout(() => setJustSaved(false), 1800);
   };
 
   const handleNewPlan = () => {
-    const fresh = createBlankLessonPlan(plan.formatId, plan.areaId);
-    fresh.institutionName = plan.institutionName;
-    fresh.ugel = plan.ugel;
+    const fresh = createBlankEnglishPlan(plan.formatId, plan.competencyId, plan.grade);
     fresh.teacherName = plan.teacherName;
+    fresh.directorName = plan.directorName;
+    fresh.subDirectorName = plan.subDirectorName;
+    fresh.studentsText = plan.studentsText;
+    fresh.headerSchoolName = plan.headerSchoolName;
+    fresh.headerSubtitle = plan.headerSubtitle;
+    fresh.headerIconMode = plan.headerIconMode;
+    fresh.headerCustomIconDataUrl = plan.headerCustomIconDataUrl;
+    fresh.headerIconPosition = plan.headerIconPosition;
+    fresh.headerRuleColor = plan.headerRuleColor;
     setPlan(fresh);
     setActiveView('editor');
-    showToast('Nueva planeación en blanco lista');
+    showToast('Nueva sesión de inglés lista (conservando encabezado y lista)');
   };
 
-  const handleStartWithCompetency = (areaId: string, competencyId: string) => {
-    const fresh = createBlankLessonPlan(plan.formatId, areaId, competencyId);
-    fresh.institutionName = plan.institutionName;
-    fresh.ugel = plan.ugel;
+  const handleStartWithCompetency = (
+    competencyId: EnglishCompetencyId,
+    cycle: CycleLevel
+  ) => {
+    const grade = cycle === 'Ciclo VI' ? '2° Secundaria' : '4° Secundaria';
+    const formatId: FormatTemplateId =
+      competencyId === 'ing-lee'
+        ? 'reading-comprehension'
+        : competencyId === 'ing-escribe'
+        ? 'writing-workshop'
+        : 'ppp-speaking';
+    const fresh = createBlankEnglishPlan(formatId, competencyId, grade);
     fresh.teacherName = plan.teacherName;
+    fresh.directorName = plan.directorName;
+    fresh.subDirectorName = plan.subDirectorName;
+    fresh.studentsText = plan.studentsText;
+    fresh.headerSchoolName = plan.headerSchoolName;
+    fresh.headerSubtitle = plan.headerSubtitle;
+    fresh.headerIconMode = plan.headerIconMode;
+    fresh.headerCustomIconDataUrl = plan.headerCustomIconDataUrl;
+    fresh.headerIconPosition = plan.headerIconPosition;
+    fresh.headerRuleColor = plan.headerRuleColor;
     setPlan(fresh);
     setActiveView('editor');
-    showToast('Competencia CNEB cargada en el editor');
+    showToast(`Sesión creada para ${cycle}`);
   };
 
   const handleOpenSavedPlan = (target: LessonPlan) => {
@@ -180,12 +241,12 @@ export default function App() {
       updatedAt: new Date().toISOString(),
     };
     setSavedPlans((prev) => [copy, ...prev]);
-    showToast('Planeación duplicada');
+    showToast('Sesión duplicada');
   };
 
   const handleDeleteSavedPlan = (planId: string) => {
     setSavedPlans((prev) => prev.filter((p) => p.id !== planId));
-    showToast('Planeación eliminada');
+    showToast('Sesión eliminada');
   };
 
   const handlePrintPreview = () => {
@@ -197,10 +258,10 @@ export default function App() {
     }
   };
 
-  const totalMinutes = plan.didacticSequence.reduce(
-    (sum, s) => sum + (Number(s.minutes) || 0),
-    0
-  );
+  const totalMinutes =
+    (Number(plan.inicio.minutes) || 0) +
+    (Number(plan.proceso.minutes) || 0) +
+    (Number(plan.cierre.minutes) || 0);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900">
@@ -214,7 +275,8 @@ export default function App() {
 
       {activeView === 'editor' && (
         <EditorToolbar
-          formatId={plan.formatId}
+          plan={plan}
+          onUpdateHeader={handleUpdateHeader}
           onSelectFormat={handleSelectFormat}
           onLoadExample={handleLoadExample}
           onSavePlan={handleSavePlan}
@@ -236,16 +298,16 @@ export default function App() {
                 <div className="lg:col-span-6">
                   <LessonForm plan={plan} onChange={setPlan} />
                 </div>
-                <div className="lg:col-span-6 lg:sticky lg:top-[128px]">
+                <div className="lg:col-span-6 lg:sticky lg:top-[124px]">
                   <div className="flex items-center justify-between mb-2.5 px-1">
                     <span className="text-xs font-medium text-slate-500">
-                      Vista previa en tiempo real · Formato A4 (.docx)
+                      Vista previa fiel al modelo Word (.docx)
                     </span>
                     <span className="text-xs text-slate-400 tabular-nums">
-                      {plan.grade} · {plan.cycle}
+                      Inglés · {plan.grade} ({plan.cycle})
                     </span>
                   </div>
-                  <div className="lg:max-h-[calc(100vh-170px)] lg:overflow-y-auto lg:pr-1">
+                  <div className="lg:max-h-[calc(100vh-166px)] lg:overflow-y-auto lg:pr-1">
                     <DocumentPreview plan={plan} />
                   </div>
                 </div>
@@ -265,7 +327,7 @@ export default function App() {
                     Vista completa del documento Word (.docx)
                   </span>
                   <span className="text-xs text-slate-400 tabular-nums">
-                    A4 · {totalMinutes} min
+                    Inglés · {totalMinutes} min
                   </span>
                 </div>
                 <DocumentPreview plan={plan} />
@@ -307,15 +369,14 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-12">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>
-            Equus Planea · Planeación docente de Educación Secundaria (EBR - Perú)
+            Equus Planea · Área de Inglés — Nivel Secundaria (EBR Perú)
           </span>
           <span>
-            Alineado al Programa Curricular de Educación Secundaria — MINEDU
+            Alineado al Currículo Nacional de Educación Básica — MINEDU
           </span>
         </div>
       </footer>
 
-      {/* Subtle Toast Confirmation */}
       {toastMessage && (
         <div
           role="status"

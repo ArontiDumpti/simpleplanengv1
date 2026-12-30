@@ -7,7 +7,11 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { CNEB_AREAS, findAreaById } from '../data/cnebSecundaria';
+import {
+  ENGLISH_COMPETENCIES,
+  GRADE_LEVELS,
+  findEnglishCompetency,
+} from '../data/cnebSecundaria';
 import { findFormatById } from '../data/templates';
 import type { LessonPlan } from '../types/lessonPlan';
 
@@ -31,32 +35,33 @@ export function SavedPlansView({
   onCreateNew,
 }: SavedPlansViewProps) {
   const [query, setQuery] = useState('');
-  const [areaFilter, setAreaFilter] = useState('all');
+  const [gradeFilter, setGradeFilter] = useState('all');
+  const [compFilter, setCompFilter] = useState('all');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return plans.filter((p) => {
-      if (areaFilter !== 'all' && p.areaId !== areaFilter) return false;
+      if (gradeFilter !== 'all' && p.grade !== gradeFilter) return false;
+      if (compFilter !== 'all' && p.competencyId !== compFilter) return false;
       if (!q) return true;
-      const areaName = findAreaById(p.areaId).name.toLowerCase();
       return (
         p.sessionTitle.toLowerCase().includes(q) ||
-        p.unitTitle.toLowerCase().includes(q) ||
-        p.grade.toLowerCase().includes(q) ||
-        areaName.includes(q)
+        p.sessionNumber.toLowerCase().includes(q) ||
+        p.teacherName.toLowerCase().includes(q) ||
+        p.grade.toLowerCase().includes(q)
       );
     });
-  }, [plans, query, areaFilter]);
+  }, [plans, query, gradeFilter, compFilter]);
 
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Mis planeaciones guardadas
+            Mis sesiones de Inglés guardadas
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Tus sesiones se guardan en este navegador para reutilizarlas, duplicarlas o descargarlas en Word cuando las necesites.
+            Conserva tus planeaciones por grado y competencia para duplicarlas, ajustarlas rápidamente o descargar su archivo Word (.docx).
           </p>
         </div>
 
@@ -66,7 +71,7 @@ export function SavedPlansView({
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <FilePlus2 className="h-4 w-4" />
-          <span>Nueva planeación</span>
+          <span>Nueva sesión</span>
         </button>
       </div>
 
@@ -78,21 +83,35 @@ export function SavedPlansView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por título, unidad, grado o área..."
+            placeholder="Buscar por tema, N° de sesión, docente o grado..."
             className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-700/15"
           />
         </div>
 
         <select
-          aria-label="Filtrar por área curricular"
-          value={areaFilter}
-          onChange={(e) => setAreaFilter(e.target.value)}
+          aria-label="Filtrar por grado"
+          value={gradeFilter}
+          onChange={(e) => setGradeFilter(e.target.value)}
           className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-rose-700 focus:outline-none"
         >
-          <option value="all">Todas las áreas ({plans.length})</option>
-          {CNEB_AREAS.map((area) => (
-            <option key={area.id} value={area.id}>
-              {area.name}
+          <option value="all">Todos los grados</option>
+          {GRADE_LEVELS.map((g) => (
+            <option key={g.grade} value={g.grade}>
+              {g.grade}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Filtrar por competencia de inglés"
+          value={compFilter}
+          onChange={(e) => setCompFilter(e.target.value)}
+          className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-rose-700 focus:outline-none"
+        >
+          <option value="all">Todas las competencias</option>
+          {ENGLISH_COMPETENCIES.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.shortLabel}
             </option>
           ))}
         </select>
@@ -106,13 +125,13 @@ export function SavedPlansView({
           </div>
           <h2 className="text-base font-semibold text-slate-900">
             {plans.length === 0
-              ? 'Aún no has guardado planeaciones'
+              ? 'Aún no has guardado sesiones de inglés'
               : 'No se encontraron coincidencias'}
           </h2>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
             {plans.length === 0
-              ? 'Cuando termines o avances una sesión en el editor, haz clic en "Guardar" en la barra superior para conservarla aquí.'
-              : 'Prueba con otro término de búsqueda o cambia el filtro de área curricular.'}
+              ? 'Haz clic en "Guardar" en la barra superior del editor para conservar tus sesiones y reutilizar la lista de estudiantes o el formato.'
+              : 'Prueba con otro texto de búsqueda o limpia los filtros.'}
           </p>
           {plans.length === 0 && (
             <div className="pt-2">
@@ -130,7 +149,7 @@ export function SavedPlansView({
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 overflow-hidden">
           {filtered.map((plan) => {
-            const area = findAreaById(plan.areaId);
+            const comp = findEnglishCompetency(plan.competencyId);
             const format = findFormatById(plan.formatId);
             const isCurrent = plan.id === activePlanId;
             const updatedLabel = new Date(plan.updatedAt).toLocaleDateString(
@@ -146,7 +165,7 @@ export function SavedPlansView({
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                     <span className="font-medium text-rose-800">
-                      {area.name}
+                      {comp.shortLabel}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
@@ -156,7 +175,7 @@ export function SavedPlansView({
                     <span>{format.shortLabel}</span>
                     <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
-                      Actualizado {updatedLabel}
+                      Unidad {plan.unitNumber || '—'} · {updatedLabel}
                     </span>
                     {isCurrent && (
                       <>
@@ -168,12 +187,12 @@ export function SavedPlansView({
                     )}
                   </div>
                   <h3 className="text-base font-semibold text-slate-900 truncate">
-                    {plan.sessionNumber ? `${plan.sessionNumber}: ` : ''}
-                    {plan.sessionTitle || 'Sesión sin título'}
+                    Sesión N°{plan.sessionNumber || '01'}:{' '}
+                    {plan.sessionTitle || 'Sin título'}
                   </h3>
-                  {plan.unitTitle && (
+                  {plan.bookPages && (
                     <p className="text-xs text-slate-500 truncate">
-                      {plan.unitNumber} — {plan.unitTitle}
+                      {plan.bookPages}
                     </p>
                   )}
                 </div>
