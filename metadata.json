@@ -1,0 +1,6 @@
+{
+  "name": "Equus Planea",
+  "description": "Generador de planeaciones y sesiones de aprendizaje para nivel secundaria alineado al Currículo Nacional de Educación Básica (CNEB - MINEDU Perú) con exportación directa a Microsoft Word (.docx).",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
