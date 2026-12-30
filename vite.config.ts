@@ -43,6 +43,11 @@ export default defineConfig(() => {
       sourcemap: false,
       chunkSizeWarningLimit: 700,
     },
+    preview: {
+      port: 3000,
+      host: '127.0.0.1',
+      allowedHosts: true as const,
+    },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},

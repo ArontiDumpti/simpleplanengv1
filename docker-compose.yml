@@ -1,0 +1,7 @@
+services:
+  equus-planea:
+    build: .
+    container_name: equus-planea
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
